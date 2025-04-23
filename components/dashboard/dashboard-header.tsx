@@ -19,7 +19,6 @@ import { Bell, LogOut, Plus, Settings } from "lucide-react"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Badge } from "@/components/ui/badge"
 import { isMockMode, getMockUserProfile, getMockNotifications } from "@/lib/mock-data"
-// Add the import for MockDataStatus
 import { MockDataStatus } from "@/components/dev/mock-data-status"
 
 interface DashboardHeaderProps {
@@ -94,7 +93,7 @@ export function DashboardHeader({ userId }: DashboardHeaderProps) {
     if (pathname === "/dashboard/statistics") return "Statistics"
     if (pathname === "/dashboard/activity") return "Activity"
     if (pathname === "/dashboard/settings") return "Settings"
-    if (pathname.startsWith("/dashboard/programs/")) return "Program Details"
+    if (pathname?.startsWith("/dashboard/programs/")) return "Program Details"
     if (pathname === "/dashboard/calendar") return "Calendar"
     return "Dashboard"
   }
@@ -112,9 +111,6 @@ export function DashboardHeader({ userId }: DashboardHeaderProps) {
     <div className="flex h-14 items-center justify-between border-b bg-background px-4 lg:px-6">
       <div className="flex items-center gap-4">
         <SidebarTrigger className="lg:hidden" />
-        {/* Add the MockDataStatus component to the header */}
-        {/* Find the line with <h1 className="text-lg font-semibold">{getPageTitle()}</h1> */}
-        {/* and replace it with: */}
         <div className="flex items-center gap-2">
           <h1 className="text-lg font-semibold">{getPageTitle()}</h1>
           <MockDataStatus />

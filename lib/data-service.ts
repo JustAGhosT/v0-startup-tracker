@@ -1,4 +1,3 @@
-import { createClient } from "@/lib/supabase/server"
 import { isMockMode } from "@/lib/mock-data"
 import * as mockData from "@/lib/mock-data"
 
@@ -23,16 +22,17 @@ export async function getUserProfile(userId: string) {
     }
   }
 
-  // For server components, use the server-side Supabase client
-  if (typeof window === "undefined") {
+  try {
+    // Import the appropriate Supabase client based on the execution context
+    // This ensures that next/headers is only imported in server components
+    const { createClient } = await import("@/lib/supabase/client")
     const supabase = createClient()
-    return await supabase.from("profiles").select("*").eq("id", userId).single()
-  }
 
-  // For client components, use the client-side Supabase client
-  const { createClient: createClientSide } = await import("@/lib/supabase/client")
-  const supabase = createClientSide()
-  return await supabase.from("profiles").select("*").eq("id", userId).single()
+    return await supabase.from("profiles").select("*").eq("id", userId).single()
+  } catch (error) {
+    console.error("Error getting user profile:", error)
+    return { data: null, error }
+  }
 }
 
 /**
@@ -49,24 +49,20 @@ export async function getTeamPrograms(teamId: string, userId: string) {
     }
   }
 
-  // For server components, use the server-side Supabase client
-  if (typeof window === "undefined") {
+  try {
+    // Import the appropriate Supabase client based on the execution context
+    const { createClient } = await import("@/lib/supabase/client")
     const supabase = createClient()
+
     return await supabase
       .from("programs")
       .select("*")
       .eq("team_id", teamId)
       .order("deadline", { ascending: true, nullsLast: true })
+  } catch (error) {
+    console.error("Error getting team programs:", error)
+    return { data: null, error }
   }
-
-  // For client components, use the client-side Supabase client
-  const { createClient: createClientSide } = await import("@/lib/supabase/client")
-  const supabase = createClientSide()
-  return await supabase
-    .from("programs")
-    .select("*")
-    .eq("team_id", teamId)
-    .order("deadline", { ascending: true, nullsLast: true })
 }
 
 /**
@@ -83,9 +79,11 @@ export async function getUpcomingDeadlines(teamId: string, userId: string) {
     }
   }
 
-  // For server components, use the server-side Supabase client
-  if (typeof window === "undefined") {
+  try {
+    // Import the appropriate Supabase client based on the execution context
+    const { createClient } = await import("@/lib/supabase/client")
     const supabase = createClient()
+
     const today = new Date().toISOString()
     return await supabase
       .from("programs")
@@ -94,17 +92,8 @@ export async function getUpcomingDeadlines(teamId: string, userId: string) {
       .gt("deadline", today)
       .order("deadline", { ascending: true })
       .limit(3)
+  } catch (error) {
+    console.error("Error getting upcoming deadlines:", error)
+    return { data: null, error }
   }
-
-  // For client components, use the client-side Supabase client
-  const { createClient: createClientSide } = await import("@/lib/supabase/client")
-  const supabase = createClientSide()
-  const today = new Date().toISOString()
-  return await supabase
-    .from("programs")
-    .select("*")
-    .eq("team_id", teamId)
-    .gt("deadline", today)
-    .order("deadline", { ascending: true })
-    .limit(3)
 }

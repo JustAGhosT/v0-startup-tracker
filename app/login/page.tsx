@@ -1,22 +1,7 @@
-import { redirect } from "next/navigation"
-import { createClient } from "@/lib/supabase/server"
 import { LoginForm } from "@/components/auth/login-form"
 
-export default async function LoginPage() {
-  try {
-    const supabase = createClient()
-    const {
-      data: { session },
-    } = await supabase.auth.getSession()
-
-    if (session) {
-      redirect("/dashboard")
-    }
-  } catch (error) {
-    console.error("Error checking session:", error)
-    // Continue to render login form if there's an error
-  }
-
+export default function LoginPage() {
+  // For testing, we'll just render the login form
   return (
     <div className="container flex h-screen w-screen flex-col items-center justify-center">
       <div className="mx-auto flex w-full flex-col justify-center space-y-6 sm:w-[350px]">
