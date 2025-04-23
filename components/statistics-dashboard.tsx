@@ -28,7 +28,7 @@ interface StatisticsDashboardProps {
   programs: Tables<"programs">[]
 }
 
-export function StatisticsDashboard({ programs }: StatisticsDashboardProps) {
+export function StatisticsDashboard({ programs = [] }: StatisticsDashboardProps) {
   const [categoryData, setCategoryData] = useState<any>({})
   const [statusData, setStatusData] = useState<any>({})
   const [timelineData, setTimelineData] = useState<any>({})
@@ -249,8 +249,12 @@ export function StatisticsDashboard({ programs }: StatisticsDashboardProps) {
             <CardDescription>Distribution of programs across different categories</CardDescription>
           </CardHeader>
           <CardContent className="pl-2">
-            {Object.keys(categoryData).length > 0 && (
+            {Object.keys(categoryData).length > 0 ? (
               <Bar data={categoryData} height={300} options={{ maintainAspectRatio: false }} />
+            ) : (
+              <div className="flex h-[300px] items-center justify-center">
+                <p className="text-muted-foreground">No program data available</p>
+              </div>
             )}
           </CardContent>
         </Card>
@@ -260,8 +264,12 @@ export function StatisticsDashboard({ programs }: StatisticsDashboardProps) {
             <CardDescription>Current status of all program applications</CardDescription>
           </CardHeader>
           <CardContent className="flex justify-center">
-            {Object.keys(statusData).length > 0 && (
+            {Object.keys(statusData).length > 0 ? (
               <Pie data={statusData} width={300} height={300} options={{ maintainAspectRatio: false }} />
+            ) : (
+              <div className="flex h-[300px] items-center justify-center">
+                <p className="text-muted-foreground">No program data available</p>
+              </div>
             )}
           </CardContent>
         </Card>
@@ -301,7 +309,7 @@ export function StatisticsDashboard({ programs }: StatisticsDashboardProps) {
             <CardDescription>Timeline of upcoming application deadlines</CardDescription>
           </CardHeader>
           <CardContent>
-            {Object.keys(timelineData).length > 0 && timelineData.labels.length > 0 ? (
+            {Object.keys(timelineData).length > 0 && timelineData.labels && timelineData.labels.length > 0 ? (
               <Bar
                 data={timelineData}
                 height={300}
@@ -319,7 +327,9 @@ export function StatisticsDashboard({ programs }: StatisticsDashboardProps) {
                 }}
               />
             ) : (
-              <p className="text-sm text-muted-foreground">No upcoming deadlines to display.</p>
+              <div className="flex h-[300px] items-center justify-center">
+                <p className="text-muted-foreground">No upcoming deadlines to display.</p>
+              </div>
             )}
           </CardContent>
         </Card>

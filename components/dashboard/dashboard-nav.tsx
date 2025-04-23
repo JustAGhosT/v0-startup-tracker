@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
-import { createClient } from "@/lib/supabase/client" // Updated import
+import { createClient } from "@/lib/supabase/client"
 import type { Team } from "@/lib/database.types"
 import {
   SidebarGroup,
@@ -41,6 +41,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
+import { isMockMode, getMockUserProfile, getMockTeams, getActiveTeamId } from "@/lib/mock-data"
 
 interface DashboardNavProps {
   userId: string
@@ -55,40 +56,90 @@ export function DashboardNav({ userId, userTeams = [] }: DashboardNavProps) {
   const pathname = usePathname()
   const router = useRouter()
   const { toast } = useToast()
-  const supabase = createClient() // Updated to use createClient
+  const supabase = createClient()
 
   useEffect(() => {
     async function loadUserData() {
       try {
         setIsLoading(true)
 
-        // Load user profile
-        const { data: profileData, error: profileError } = await supabase
-          .from("profiles")
-          .select("*")
-          .eq("id", userId)
-          .single()
+        // Check if we're using mock data
+        if (isMockMode(userId)) {
+          try {
+            // Use mock data - properly await the async functions
+            const profileData = await getMockUserProfile()
+            setUserProfile(profileData)
 
-        if (profileError) throw profileError
-        setUserProfile(profileData)
+            // Use provided teams or create mock teams
+            if (userTeams && userTeams.length > 0) {
+              const filteredTeams = userTeams.filter((team) => team.id) as Team[]
+              setTeams(filteredTeams)
 
-        // Load teams if not provided
-        if (userTeams.length === 0) {
-          const { data: teamData, error: teamError } = await supabase.from("teams").select("*").order("name")
+              // Set active team
+              const activeTeamId = getActiveTeamId()
+              if (activeTeamId && filteredTeams.some((team) => team.id === activeTeamId)) {
+                setActiveTeam(activeTeamId)
+              } else if (filteredTeams.length > 0) {
+                setActiveTeam(filteredTeams[0].id)
+                // Only set in localStorage, don't call the function that might trigger effects
+                if (typeof window !== "undefined") {
+                  localStorage.setItem("activeTeamId", filteredTeams[0].id)
+                }
+              }
+            } else {
+              const mockTeams = await getMockTeams()
+              setTeams(mockTeams)
 
-          if (teamError) throw teamError
-          setTeams(teamData || [])
+              // Set active team
+              const activeTeamId = getActiveTeamId()
+              if (activeTeamId && mockTeams.some((team) => team.id === activeTeamId)) {
+                setActiveTeam(activeTeamId)
+              } else if (mockTeams.length > 0) {
+                setActiveTeam(mockTeams[0].id)
+                // Only set in localStorage, don't call the function that might trigger effects
+                if (typeof window !== "undefined") {
+                  localStorage.setItem("activeTeamId", mockTeams[0].id)
+                }
+              }
+            }
+          } catch (error) {
+            console.error("Error loading mock data:", error)
+            // Set defaults in case of error
+            setUserProfile({})
+            setTeams([])
+          }
         } else {
-          setTeams(userTeams.filter((team) => team.id) as Team[])
-        }
+          // Real data flow - query the database
+          // Load user profile
+          const { data: profileData, error: profileError } = await supabase
+            .from("profiles")
+            .select("*")
+            .eq("id", userId)
+            .single()
 
-        // Set active team from localStorage or use first team
-        const savedTeamId = localStorage.getItem("activeTeamId")
-        if (savedTeamId && teams.some((team) => team.id === savedTeamId)) {
-          setActiveTeam(savedTeamId)
-        } else if (teams.length > 0 && teams[0].id) {
-          setActiveTeam(teams[0].id)
-          localStorage.setItem("activeTeamId", teams[0].id)
+          if (profileError) throw profileError
+          setUserProfile(profileData)
+
+          // Load teams if not provided
+          let teamData: Team[] = []
+          if (!userTeams || userTeams.length === 0) {
+            const { data, error: teamError } = await supabase.from("teams").select("*").order("name")
+            if (teamError) throw teamError
+            teamData = data || []
+            setTeams(teamData)
+          } else {
+            teamData = userTeams.filter((team) => team.id) as Team[]
+            setTeams(teamData)
+          }
+
+          // Set active team from localStorage or use first team
+          const savedTeamId = localStorage.getItem("activeTeamId")
+          if (savedTeamId && teamData.some((team) => team.id === savedTeamId)) {
+            setActiveTeam(savedTeamId)
+          } else if (teamData.length > 0 && teamData[0].id) {
+            setActiveTeam(teamData[0].id)
+            localStorage.setItem("activeTeamId", teamData[0].id)
+          }
         }
       } catch (error) {
         console.error("Error loading user data:", error)
@@ -103,12 +154,15 @@ export function DashboardNav({ userId, userTeams = [] }: DashboardNavProps) {
     }
 
     loadUserData()
-  }, [supabase, toast, userId, userTeams])
+    // Only include stable dependencies to prevent infinite loops
+  }, [userId, supabase, toast])
 
   const handleTeamChange = (teamId: string) => {
     setActiveTeam(teamId)
-    localStorage.setItem("activeTeamId", teamId)
-    // Optionally refresh data or redirect
+    // Directly update localStorage instead of calling setActiveTeamId
+    if (typeof window !== "undefined") {
+      localStorage.setItem("activeTeamId", teamId)
+    }
   }
 
   async function handleSignOut() {
@@ -146,8 +200,10 @@ export function DashboardNav({ userId, userTeams = [] }: DashboardNavProps) {
             <Button variant="outline" className="w-full justify-between" disabled={isLoading || teams.length === 0}>
               {isLoading ? (
                 <Skeleton className="h-4 w-[100px]" />
-              ) : (
+              ) : Array.isArray(teams) && teams.find ? (
                 teams.find((team) => team.id === activeTeam)?.name || "Select Team"
+              ) : (
+                "Select Team"
               )}
               <ChevronDown className="ml-2 h-4 w-4 opacity-50" />
             </Button>

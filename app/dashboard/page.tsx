@@ -1,41 +1,39 @@
-import { createClient } from "@/lib/supabase/server" // Updated import
-import { redirect } from "next/navigation"
 import { PageContainer } from "@/components/dashboard/page-container"
 import { DashboardOverview } from "@/components/dashboard/dashboard-overview"
 import { DeadlineReminders } from "@/components/calendar/deadline-reminders"
+import { getTeamPrograms, getUserProfile } from "@/lib/data-service"
+import { getActiveTeamId } from "@/lib/mock-data"
 
 export default async function Dashboard() {
-  const supabase = createClient() // Updated to use createClient
-  const {
-    data: { session },
-  } = await supabase.auth.getSession()
+  // Mock user ID for testing
+  const userId = "test-user-id"
 
-  if (!session) {
-    redirect("/login")
+  // Get active team ID
+  const teamId = getActiveTeamId()
+
+  // Get user profile
+  const { data: userProfile } = await getUserProfile(userId)
+
+  // Get team programs
+  const { data: programs } = await getTeamPrograms(teamId, userId)
+
+  // Mock team data (in a real app, you'd fetch this from the database)
+  const team = {
+    id: teamId,
+    name: "Test Team",
+    description: "This is a test team for development",
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
   }
-
-  // Get user's teams
-  const { data: teams } = await supabase
-    .from("team_members")
-    .select("team_id, teams(id, name)")
-    .eq("user_id", session.user.id)
-
-  // If user has no teams, redirect to team creation
-  if (!teams || teams.length === 0) {
-    redirect("/dashboard/teams/create")
-  }
-
-  // Get the first team's id
-  const teamId = teams[0].team_id
 
   return (
     <PageContainer title="Dashboard" description="Overview of your startup program applications.">
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         <div className="md:col-span-2">
-          <DashboardOverview teamId={teamId} />
+          <DashboardOverview programs={programs || []} team={team} />
         </div>
         <div>
-          <DeadlineReminders teamId={teamId} />
+          <DeadlineReminders teamId={teamId} userId={userId} />
         </div>
       </div>
     </PageContainer>

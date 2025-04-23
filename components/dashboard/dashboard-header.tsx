@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { createClient } from "@/lib/supabase/client" // Updated import
+import { createClient } from "@/lib/supabase/client"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -18,6 +18,9 @@ import {
 import { Bell, LogOut, Plus, Settings } from "lucide-react"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Badge } from "@/components/ui/badge"
+import { isMockMode, getMockUserProfile, getMockNotifications } from "@/lib/mock-data"
+// Add the import for MockDataStatus
+import { MockDataStatus } from "@/components/dev/mock-data-status"
 
 interface DashboardHeaderProps {
   userId: string
@@ -28,32 +31,50 @@ export function DashboardHeader({ userId }: DashboardHeaderProps) {
   const [notifications, setNotifications] = useState<any[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const pathname = usePathname()
-  const supabase = createClient() // Updated to use createClient
+  const supabase = createClient()
 
   useEffect(() => {
     async function loadUserData() {
       try {
         setIsLoading(true)
 
-        // Load user profile
-        const { data: profileData, error: profileError } = await supabase
-          .from("profiles")
-          .select("*")
-          .eq("id", userId)
-          .single()
+        // Check if we're using mock data
+        if (isMockMode(userId)) {
+          try {
+            // Use mock data - properly await the async functions
+            const userProfileData = await getMockUserProfile()
+            setUserProfile(userProfileData)
 
-        if (profileError) throw profileError
-        setUserProfile(profileData)
+            const notificationsData = await getMockNotifications()
+            setNotifications(Array.isArray(notificationsData) ? notificationsData : [])
+          } catch (error) {
+            console.error("Error loading mock data:", error)
+            // Set defaults in case of error
+            setUserProfile({})
+            setNotifications([])
+          }
+        } else {
+          // Real data flow - query the database
+          // Load user profile
+          const { data: profileData, error: profileError } = await supabase
+            .from("profiles")
+            .select("*")
+            .eq("id", userId)
+            .single()
 
-        // Load notifications (example - you would implement this based on your schema)
-        const { data: notificationData, error: notificationError } = await supabase
-          .from("program_activities")
-          .select("*")
-          .order("created_at", { ascending: false })
-          .limit(5)
+          if (profileError) throw profileError
+          setUserProfile(profileData)
 
-        if (notificationError) throw notificationError
-        setNotifications(notificationData || [])
+          // Load notifications
+          const { data: notificationData, error: notificationError } = await supabase
+            .from("program_activities")
+            .select("*")
+            .order("created_at", { ascending: false })
+            .limit(5)
+
+          if (notificationError) throw notificationError
+          setNotifications(notificationData || [])
+        }
       } catch (error) {
         console.error("Error loading user data:", error)
       } finally {
@@ -74,6 +95,7 @@ export function DashboardHeader({ userId }: DashboardHeaderProps) {
     if (pathname === "/dashboard/activity") return "Activity"
     if (pathname === "/dashboard/settings") return "Settings"
     if (pathname.startsWith("/dashboard/programs/")) return "Program Details"
+    if (pathname === "/dashboard/calendar") return "Calendar"
     return "Dashboard"
   }
 
@@ -90,7 +112,13 @@ export function DashboardHeader({ userId }: DashboardHeaderProps) {
     <div className="flex h-14 items-center justify-between border-b bg-background px-4 lg:px-6">
       <div className="flex items-center gap-4">
         <SidebarTrigger className="lg:hidden" />
-        <h1 className="text-lg font-semibold">{getPageTitle()}</h1>
+        {/* Add the MockDataStatus component to the header */}
+        {/* Find the line with <h1 className="text-lg font-semibold">{getPageTitle()}</h1> */}
+        {/* and replace it with: */}
+        <div className="flex items-center gap-2">
+          <h1 className="text-lg font-semibold">{getPageTitle()}</h1>
+          <MockDataStatus />
+        </div>
       </div>
 
       <div className="flex items-center gap-4">
@@ -119,7 +147,7 @@ export function DashboardHeader({ userId }: DashboardHeaderProps) {
             <DropdownMenuSeparator />
             {notifications.length === 0 ? (
               <div className="p-4 text-center text-sm text-muted-foreground">No new notifications</div>
-            ) : (
+            ) : Array.isArray(notifications) ? (
               notifications.map((notification) => (
                 <DropdownMenuItem key={notification.id} className="cursor-pointer">
                   <div className="flex flex-col gap-1">
@@ -132,6 +160,8 @@ export function DashboardHeader({ userId }: DashboardHeaderProps) {
                   </div>
                 </DropdownMenuItem>
               ))
+            ) : (
+              <div className="p-4 text-center text-sm text-muted-foreground">Error loading notifications</div>
             )}
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>

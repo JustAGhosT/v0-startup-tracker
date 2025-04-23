@@ -17,9 +17,12 @@ interface DashboardOverviewProps {
 export function DashboardOverview({ programs, team }: DashboardOverviewProps) {
   const [activeTab, setActiveTab] = useState("overview")
 
-  const enrolledPrograms = programs.filter((program) => program.status === "ACCEPTED")
-  const pendingPrograms = programs.filter((program) => program.status === "SUBMITTED")
-  const upcomingDeadlines = programs
+  // Make sure programs is always an array, even if it's undefined
+  const safePrograms = programs || []
+
+  const enrolledPrograms = safePrograms.filter((program) => program.status === "ACCEPTED")
+  const pendingPrograms = safePrograms.filter((program) => program.status === "SUBMITTED")
+  const upcomingDeadlines = safePrograms
     .filter((program) => program.deadline && new Date(program.deadline) > new Date())
     .sort((a, b) => new Date(a.deadline!).getTime() - new Date(b.deadline!).getTime())
     .slice(0, 3)
@@ -66,8 +69,8 @@ export function DashboardOverview({ programs, team }: DashboardOverviewProps) {
                 </svg>
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{programs.length}</div>
-                <p className="text-xs text-muted-foreground">Tracking {programs.length} startup programs</p>
+                <div className="text-2xl font-bold">{safePrograms.length}</div>
+                <p className="text-xs text-muted-foreground">Tracking {safePrograms.length} startup programs</p>
               </CardContent>
             </Card>
             <Card>
@@ -134,10 +137,10 @@ export function DashboardOverview({ programs, team }: DashboardOverviewProps) {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">
-                  {programs.length > 0 ? Math.round((enrolledPrograms.length / programs.length) * 100) : 0}%
+                  {safePrograms.length > 0 ? Math.round((enrolledPrograms.length / safePrograms.length) * 100) : 0}%
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {enrolledPrograms.length} accepted out of {programs.length} applications
+                  {enrolledPrograms.length} accepted out of {safePrograms.length} applications
                 </p>
               </CardContent>
             </Card>
@@ -150,8 +153,8 @@ export function DashboardOverview({ programs, team }: DashboardOverviewProps) {
                 <CardDescription>Your most recently added programs</CardDescription>
               </CardHeader>
               <CardContent>
-                {programs.length > 0 ? (
-                  <ProgramTable programs={programs.slice(0, 5)} />
+                {safePrograms.length > 0 ? (
+                  <ProgramTable programs={safePrograms.slice(0, 5)} />
                 ) : (
                   <p className="text-center py-4 text-muted-foreground">No programs added yet</p>
                 )}
@@ -216,8 +219,8 @@ export function DashboardOverview({ programs, team }: DashboardOverviewProps) {
               <CardDescription>Manage all your startup program applications</CardDescription>
             </CardHeader>
             <CardContent>
-              {programs.length > 0 ? (
-                <ProgramTable programs={programs} />
+              {safePrograms.length > 0 ? (
+                <ProgramTable programs={safePrograms} />
               ) : (
                 <div className="text-center py-8">
                   <h3 className="text-lg font-medium">No programs added yet</h3>
@@ -237,7 +240,7 @@ export function DashboardOverview({ programs, team }: DashboardOverviewProps) {
               <CardDescription>Analytics and insights about your program applications</CardDescription>
             </CardHeader>
             <CardContent>
-              <StatisticsDashboard programs={programs} />
+              <StatisticsDashboard programs={safePrograms} />
             </CardContent>
           </Card>
         </TabsContent>
