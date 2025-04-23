@@ -1,15 +1,20 @@
 import { redirect } from "next/navigation"
-import { getSupabaseServer } from "@/lib/supabase/server"
+import { createClient } from "@/lib/supabase/server"
 import { SignupForm } from "@/components/auth/signup-form"
 
 export default async function SignupPage() {
-  const supabase = getSupabaseServer()
-  const {
-    data: { session },
-  } = await supabase.auth.getSession()
+  try {
+    const supabase = createClient()
+    const {
+      data: { session },
+    } = await supabase.auth.getSession()
 
-  if (session) {
-    redirect("/dashboard")
+    if (session) {
+      redirect("/dashboard")
+    }
+  } catch (error) {
+    console.error("Error checking session:", error)
+    // Continue to render signup form if there's an error
   }
 
   return (
