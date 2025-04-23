@@ -114,6 +114,17 @@ export function retrieveMockData<T>(entityType: string, defaultData: T): T {
 }
 
 /**
+ * Simulate network delay for mock data
+ * This helps create a more realistic experience when using mock data
+ */
+export async function simulateNetworkDelay(): Promise<void> {
+  const { mockNetworkDelay } = getMockConfig()
+  if (mockNetworkDelay > 0) {
+    await new Promise((resolve) => setTimeout(resolve, mockNetworkDelay))
+  }
+}
+
+/**
  * Clear all mock data from local storage
  */
 export function clearAllMockData(): void {
@@ -152,17 +163,6 @@ export function resetMockData(): void {
   // Re-seed with default data (will be implemented in mock-data.ts)
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent("reset-mock-data"))
-  }
-}
-
-/**
- * Simulate network delay for mock data
- * This helps create a more realistic experience when using mock data
- */
-export async function simulateNetworkDelay(): Promise<void> {
-  const { mockNetworkDelay } = getMockConfig()
-  if (mockNetworkDelay > 0) {
-    await new Promise((resolve) => setTimeout(resolve, mockNetworkDelay))
   }
 }
 

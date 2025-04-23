@@ -8,7 +8,7 @@ export default async function Dashboard() {
   // Mock user ID for testing
   const userId = "test-user-id"
 
-  // Get active team ID
+  // Get active team ID - this is safe to call on the server since it has a fallback
   const teamId = getActiveTeamId()
 
   // Get user profile
