@@ -4,7 +4,6 @@ import { useState, useEffect, useMemo } from "react"
 import { Calendar, dateFnsLocalizer } from "react-big-calendar"
 import { format, parse, startOfWeek, getDay, addMonths } from "date-fns"
 import { enUS } from "date-fns/locale"
-import { createClient } from "@/lib/supabase/client"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -15,7 +14,8 @@ import { ProgramCalendarEvent } from "./program-calendar-event"
 import { ProgramCalendarToolbar } from "./program-calendar-toolbar"
 import { ProgramCalendarFilters } from "./program-calendar-filters"
 import type { Program } from "@/lib/database.types"
-import { isMockMode, getMockTeams, getMockCalendarEvents, getActiveTeamId } from "@/lib/mock-data"
+import { getActiveTeamId } from "@/lib/mock-data"
+import { getUserTeams, getCalendarEvents } from "@/lib/data-service"
 
 import "react-big-calendar/lib/css/react-big-calendar.css"
 
@@ -59,46 +59,31 @@ export function ProgramCalendar({ userId }: ProgramCalendarProps) {
   })
 
   const { toast } = useToast()
-  const supabase = createClient()
 
   // Load teams and set active team
   useEffect(() => {
     async function loadTeams() {
       try {
-        // Check if we're using mock data
-        if (isMockMode(userId)) {
-          // Use mock teams
-          const mockTeams = getMockTeams()
-          setTeams(mockTeams)
+        setIsLoading(true)
 
-          // Set active team
-          const activeTeamId = getActiveTeamId()
-          setActiveTeamId(activeTeamId)
+        // Get user's teams using our data service
+        const { data: teamsData, error } = await getUserTeams(userId)
+
+        if (error) throw error
+
+        const userTeams = teamsData || []
+        setTeams(userTeams)
+
+        // Set active team from localStorage or use first team
+        const savedTeamId = localStorage.getItem("activeTeamId")
+        if (savedTeamId && userTeams.some((team) => team.id === savedTeamId)) {
+          setActiveTeamId(savedTeamId)
+        } else if (userTeams.length > 0) {
+          setActiveTeamId(userTeams[0].id)
+          localStorage.setItem("activeTeamId", userTeams[0].id)
         } else {
-          // Get user's teams from database
-          const { data: teamMembers, error: teamError } = await supabase
-            .from("team_members")
-            .select("team_id, teams(id, name)")
-            .eq("user_id", userId)
-
-          if (teamError) throw teamError
-
-          const userTeams =
-            teamMembers?.map((item) => ({
-              id: item.teams?.id as string,
-              name: item.teams?.name as string,
-            })) || []
-
-          setTeams(userTeams)
-
-          // Set active team from localStorage or use first team
-          const savedTeamId = localStorage.getItem("activeTeamId")
-          if (savedTeamId && userTeams.some((team) => team.id === savedTeamId)) {
-            setActiveTeamId(savedTeamId)
-          } else if (userTeams.length > 0) {
-            setActiveTeamId(userTeams[0].id)
-            localStorage.setItem("activeTeamId", userTeams[0].id)
-          }
+          // Fallback to mock team ID if no teams found
+          setActiveTeamId(getActiveTeamId())
         }
       } catch (error) {
         console.error("Error loading teams:", error)
@@ -107,11 +92,16 @@ export function ProgramCalendar({ userId }: ProgramCalendarProps) {
           description: "Failed to load teams. Please try again.",
           variant: "destructive",
         })
+
+        // Fallback to mock team ID if error
+        setActiveTeamId(getActiveTeamId())
+      } finally {
+        setIsLoading(false)
       }
     }
 
     loadTeams()
-  }, [supabase, toast, userId])
+  }, [toast, userId])
 
   // Load programs when active team changes
   useEffect(() => {
@@ -121,39 +111,12 @@ export function ProgramCalendar({ userId }: ProgramCalendarProps) {
       try {
         setIsLoading(true)
 
-        // Check if we're using mock data
-        if (isMockMode(userId)) {
-          // Use mock calendar events
-          const mockEvents = getMockCalendarEvents(activeTeamId)
-          setEvents(mockEvents)
-        } else {
-          // Get programs from database
-          const { data: programs, error } = await supabase
-            .from("programs")
-            .select("*")
-            .eq("team_id", activeTeamId)
-            .not("deadline", "is", null)
+        // Get calendar events using our data service
+        const { data: eventsData, error } = await getCalendarEvents(activeTeamId, userId)
 
-          if (error) throw error
+        if (error) throw error
 
-          // Convert programs to calendar events
-          const calendarEvents =
-            programs
-              ?.filter((program) => program.deadline)
-              .map((program) => {
-                const deadlineDate = new Date(program.deadline as string)
-                return {
-                  id: program.id,
-                  title: program.name,
-                  start: deadlineDate,
-                  end: deadlineDate,
-                  program,
-                  allDay: true,
-                }
-              }) || []
-
-          setEvents(calendarEvents)
-        }
+        setEvents(eventsData || [])
       } catch (error) {
         console.error("Error loading programs:", error)
         toast({
@@ -167,12 +130,12 @@ export function ProgramCalendar({ userId }: ProgramCalendarProps) {
     }
 
     loadPrograms()
-  }, [activeTeamId, supabase, toast, userId])
+  }, [activeTeamId, toast, userId])
 
   // Handle team change
   const handleTeamChange = (teamId: string) => {
     setActiveTeamId(teamId)
-    setActiveTeamId(teamId)
+    localStorage.setItem("activeTeamId", teamId)
   }
 
   // Filter events based on selected filters
@@ -206,6 +169,7 @@ export function ProgramCalendar({ userId }: ProgramCalendarProps) {
 
   return (
     <div className="space-y-4">
+      {/* Rest of the component remains the same */}
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div className="flex flex-col gap-2 md:flex-row md:items-center">
           {teams.length > 0 && (
@@ -306,7 +270,9 @@ export function ProgramCalendar({ userId }: ProgramCalendarProps) {
             </CardContent>
           </Card>
         </TabsContent>
+        {/* Other tab contents remain the same */}
         <TabsContent value="week" className="mt-2">
+          {/* Week view content */}
           <Card>
             <CardContent className="p-0 sm:p-6">
               {isLoading ? (
@@ -343,6 +309,7 @@ export function ProgramCalendar({ userId }: ProgramCalendarProps) {
           </Card>
         </TabsContent>
         <TabsContent value="day" className="mt-2">
+          {/* Day view content */}
           <Card>
             <CardContent className="p-0 sm:p-6">
               {isLoading ? (
@@ -379,6 +346,7 @@ export function ProgramCalendar({ userId }: ProgramCalendarProps) {
           </Card>
         </TabsContent>
         <TabsContent value="agenda" className="mt-2">
+          {/* Agenda view content */}
           <Card>
             <CardContent className="p-0 sm:p-6">
               {isLoading ? (

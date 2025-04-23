@@ -24,7 +24,6 @@ export async function getUserProfile(userId: string) {
 
   try {
     // Import the appropriate Supabase client based on the execution context
-    // This ensures that next/headers is only imported in server components
     const { createClient } = await import("@/lib/supabase/client")
     const supabase = createClient()
 
@@ -94,6 +93,82 @@ export async function getUpcomingDeadlines(teamId: string, userId: string) {
       .limit(3)
   } catch (error) {
     console.error("Error getting upcoming deadlines:", error)
+    return { data: null, error }
+  }
+}
+
+/**
+ * Get teams for a user
+ */
+export async function getUserTeams(userId: string) {
+  if (isMockMode(userId)) {
+    try {
+      const teams = await mockData.getMockTeams()
+      return { data: teams, error: null }
+    } catch (error) {
+      console.error("Error getting mock teams:", error)
+      return { data: null, error }
+    }
+  }
+
+  try {
+    // Import the appropriate Supabase client based on the execution context
+    const { createClient } = await import("@/lib/supabase/client")
+    const supabase = createClient()
+
+    return await supabase.from("teams").select("*").order("name")
+  } catch (error) {
+    console.error("Error getting user teams:", error)
+    return { data: null, error }
+  }
+}
+
+/**
+ * Get calendar events for a team
+ */
+export async function getCalendarEvents(teamId: string, userId: string) {
+  if (isMockMode(userId)) {
+    try {
+      const events = await mockData.getMockCalendarEvents(teamId)
+      return { data: events, error: null }
+    } catch (error) {
+      console.error("Error getting mock calendar events:", error)
+      return { data: null, error }
+    }
+  }
+
+  try {
+    // Import the appropriate Supabase client based on the execution context
+    const { createClient } = await import("@/lib/supabase/client")
+    const supabase = createClient()
+
+    const { data: programs, error } = await supabase
+      .from("programs")
+      .select("*")
+      .eq("team_id", teamId)
+      .not("deadline", "is", null)
+
+    if (error) throw error
+
+    // Convert programs to calendar events
+    const calendarEvents =
+      programs
+        ?.filter((program) => program.deadline)
+        .map((program) => {
+          const deadlineDate = new Date(program.deadline as string)
+          return {
+            id: program.id,
+            title: program.name,
+            start: deadlineDate,
+            end: deadlineDate,
+            program,
+            allDay: true,
+          }
+        }) || []
+
+    return { data: calendarEvents, error: null }
+  } catch (error) {
+    console.error("Error getting calendar events:", error)
     return { data: null, error }
   }
 }
