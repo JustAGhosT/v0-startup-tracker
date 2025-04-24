@@ -51,42 +51,42 @@ export const deepInfraProvider: SearchProvider = {
     }
 
     const prompt = `
-      I need you to find current startup programs, accelerators, grants, and resources that match the following query: "${options.query}"
-      
-      Please focus on:
-      1. Programs that are currently active and accepting applications
-      2. Specific details about eligibility requirements
-      3. Application deadlines if available
-      4. Concrete benefits (funding amounts, services, mentorship)
-      5. Verified application links
-      ${filterConditions}
-      
-      For each program, provide:
-      - The official name of the program
-      - The organization providing it
-      - A concise description (1-2 sentences)
-      - The category (CLOUD_CREDITS, ACCELERATOR, INCUBATOR, GRANT, VENTURE)
-      - Specific benefits with numbers when possible (e.g., "$100k in cloud credits, mentorship")
-      - The direct application URL
-      - Application deadline in YYYY-MM-DD format if available, otherwise null
-      - Estimated funding amount in USD if applicable, otherwise null
-      
-      Return the results as a JSON array with the following structure:
-      [
-        {
-          "name": "Program Name",
-          "provider": "Provider Name",
-          "description": "Brief description of the program",
-          "category": "One of: CLOUD_CREDITS, ACCELERATOR, INCUBATOR, GRANT, VENTURE",
-          "benefits": "Key benefits of the program",
-          "applicationUrl": "URL to apply",
-          "deadline": "2023-12-31" or null,
-          "estimatedFunding": 100000 or null
-        }
-      ]
-      
-      Return at most 5 highly relevant results. Only return the JSON array, no other text.
-    `
+     I need you to find current startup programs, accelerators, grants, and resources that match the following query: "${options.query}"
+     
+     Please focus on:
+     1. Programs that are currently active and accepting applications
+     2. Specific details about eligibility requirements
+     3. Application deadlines if available
+     4. Concrete benefits (funding amounts, services, mentorship)
+     5. Verified application links
+     ${filterConditions}
+     
+     For each program, provide:
+     - The official name of the program
+     - The organization providing it
+     - A concise description (1-2 sentences)
+     - The category (CLOUD_CREDITS, ACCELERATOR, INCUBATOR, GRANT, VENTURE)
+     - Specific benefits with numbers when possible (e.g., "$100k in cloud credits, mentorship")
+     - The direct application URL
+     - Application deadline in YYYY-MM-DD format if available, otherwise null
+     - Estimated funding amount in USD if applicable, otherwise null
+     
+     Return the results as a JSON array with the following structure:
+     [
+       {
+         "name": "Program Name",
+         "provider": "Provider Name",
+         "description": "Brief description of the program",
+         "category": "One of: CLOUD_CREDITS, ACCELERATOR, INCUBATOR, GRANT, VENTURE",
+         "benefits": "Key benefits of the program",
+         "applicationUrl": "URL to apply",
+         "deadline": "2023-12-31" or null,
+         "estimatedFunding": 100000 or null
+       }
+     ]
+     
+     Return at most 5 highly relevant results. Only return the JSON array, no other text.
+   `
 
     try {
       const response = await fetch("https://api.deepinfra.com/v1/openai/chat/completions", {
@@ -132,7 +132,7 @@ export const deepInfraProvider: SearchProvider = {
             program.name &&
             program.provider &&
             program.category &&
-            ["CLOUD_CREDITS", "ACCELERATOR", "INCUBATOR", "GRANT, VENTURE"].includes(program.category)
+            ["CLOUD_CREDITS", "ACCELERATOR", "INCUBATOR", "GRANT", "VENTURE"].includes(program.category)
           )
         })
 

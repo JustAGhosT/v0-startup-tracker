@@ -24,4 +24,5 @@ export interface SearchProvider {
   description: string
   icon: string
   isConfigured: () => Promise<boolean>
+  search?: (options: SearchOptions) => Promise<StartupProgram[]>
 }
