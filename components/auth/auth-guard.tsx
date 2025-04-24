@@ -17,8 +17,15 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   }, [])
 
   useEffect(() => {
-    if (isClient && !isLoading && !user) {
-      router.push("/login")
+    if (isClient && !isLoading) {
+      if (!user) {
+        // Save the current path for redirection after login
+        const currentPath = window.location.pathname
+        router.push(`/login?redirect=${encodeURIComponent(currentPath)}`)
+      } else if (window.location.pathname === "/login" || window.location.pathname === "/signup") {
+        // If user is authenticated but on login/signup page, redirect to dashboard
+        router.push("/dashboard")
+      }
     }
   }, [user, isLoading, router, isClient])
 

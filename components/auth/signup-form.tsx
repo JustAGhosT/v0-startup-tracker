@@ -43,7 +43,7 @@ export function SignupForm() {
     setIsLoading(true)
 
     try {
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email: values.email,
         password: values.password,
         options: {
@@ -59,22 +59,41 @@ export function SignupForm() {
           description: error.message,
           variant: "destructive",
         })
+        setIsLoading(false)
         return
+      }
+
+      // Create profile record
+      if (data.user) {
+        await supabase.from("profiles").upsert({
+          id: data.user.id,
+          email: data.user.email || values.email,
+          full_name: values.fullName,
+          updated_at: new Date().toISOString(),
+        })
       }
 
       toast({
         title: "Success",
-        description: "Account created successfully. Please check your email to verify your account.",
+        description: data.session
+          ? "Account created successfully. You are now signed in."
+          : "Account created successfully. Please check your email to verify your account.",
       })
 
-      router.push("/login")
-    } catch (error) {
+      // If we have a session, the user is signed in automatically
+      if (data.session) {
+        // Use window.location for a full page reload to ensure auth state is recognized
+        window.location.href = "/dashboard"
+      } else {
+        // Otherwise, redirect to login
+        router.push("/login")
+      }
+    } catch (error: any) {
       toast({
         title: "Error",
-        description: "Something went wrong. Please try again.",
+        description: error.message || "Something went wrong. Please try again.",
         variant: "destructive",
       })
-    } finally {
       setIsLoading(false)
     }
   }

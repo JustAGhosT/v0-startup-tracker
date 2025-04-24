@@ -10,7 +10,7 @@ import { useToast } from "@/components/ui/use-toast"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import * as z from "zod"
-import { useAuth } from "@/contexts/auth-context"
+import { createClient } from "@/lib/supabase/client"
 
 const formSchema = z.object({
   email: z.string().email({
@@ -29,7 +29,7 @@ export function LoginForm({ redirectPath = "/dashboard" }: LoginFormProps) {
   const [isLoading, setIsLoading] = useState(false)
   const router = useRouter()
   const { toast } = useToast()
-  const { signIn } = useAuth()
+  const supabase = createClient()
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -43,7 +43,10 @@ export function LoginForm({ redirectPath = "/dashboard" }: LoginFormProps) {
     setIsLoading(true)
 
     try {
-      const { error } = await signIn(values.email, values.password)
+      const { error } = await supabase.auth.signInWithPassword({
+        email: values.email,
+        password: values.password,
+      })
 
       if (error) {
         toast({
@@ -51,18 +54,24 @@ export function LoginForm({ redirectPath = "/dashboard" }: LoginFormProps) {
           description: error.message || "Invalid login credentials",
           variant: "destructive",
         })
+        setIsLoading(false)
         return
       }
 
-      // Successful login - redirect to the intended page
-      router.push(redirectPath)
+      // Successful login
+      toast({
+        title: "Success",
+        description: "You have been signed in successfully.",
+      })
+
+      // Explicitly redirect to the dashboard or specified path
+      window.location.href = redirectPath
     } catch (error: any) {
       toast({
         title: "Error",
         description: error.message || "Something went wrong. Please try again.",
         variant: "destructive",
       })
-    } finally {
       setIsLoading(false)
     }
   }

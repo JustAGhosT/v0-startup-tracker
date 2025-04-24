@@ -1,13 +1,12 @@
 import { NextResponse } from "next/server"
 import type { NextRequest } from "next/server"
 import { createMiddlewareClient } from "@supabase/auth-helpers-nextjs"
-import type { Database } from "@/lib/database.types"
 
 export async function middleware(request: NextRequest) {
   const response = NextResponse.next()
 
   // Create a Supabase client configured to use cookies
-  const supabase = createMiddlewareClient<Database>({ req: request, res: response })
+  const supabase = createMiddlewareClient({ req: request, res: response })
 
   // Refresh session if expired - this is key for session persistence
   const {
@@ -21,9 +20,10 @@ export async function middleware(request: NextRequest) {
   const publicRoutes = ["/", "/login", "/signup", "/auth/callback"]
   const isPublicRoute = publicRoutes.some((route) => pathname === route || pathname.startsWith(route))
 
-  // If the user is on a public route, let them proceed
-  if (isPublicRoute) {
-    return response
+  // If the user is on a public route and is authenticated, redirect to dashboard
+  // (except for the homepage which can be viewed by authenticated users)
+  if (session && isPublicRoute && pathname !== "/" && !pathname.startsWith("/auth/callback")) {
+    return NextResponse.redirect(new URL("/dashboard", request.url))
   }
 
   // If the user is on a protected route and is not authenticated, redirect to login

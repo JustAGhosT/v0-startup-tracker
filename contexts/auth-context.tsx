@@ -65,7 +65,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setSession(newSession)
           setUser(newSession?.user || null)
 
-          if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
+          // Handle different auth events
+          if (event === "INITIAL_SESSION" && newSession) {
+            // If we have an initial session and we're on a login page, redirect to dashboard
+            const currentPath = window.location.pathname
+            if (currentPath === "/login" || currentPath === "/signup") {
+              // Get the redirect path from URL or default to dashboard
+              const urlParams = new URLSearchParams(window.location.search)
+              const redirectTo = urlParams.get("redirect") || "/dashboard"
+              router.push(redirectTo)
+            }
+          } else if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
             // Force a router refresh to update server components
             router.refresh()
           } else if (event === "SIGNED_OUT") {
