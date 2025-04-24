@@ -1,7 +1,5 @@
 "use client"
 
-// If this file exists, it might be causing the issue
-// Let's create a simple version that doesn't import anything problematic
 import { useEffect } from "react"
 import { useRouter } from "next/router"
 
@@ -9,9 +7,14 @@ export default function Home() {
   const router = useRouter()
 
   useEffect(() => {
-    // Redirect to the app directory version
-    router.replace("/app")
+    // Use a client-side navigation instead of a redirect
+    router.push("/dashboard")
   }, [router])
 
-  return <div>Redirecting...</div>
+  // Return a loading state while redirecting
+  return (
+    <div className="flex min-h-screen items-center justify-center">
+      <p>Redirecting to dashboard...</p>
+    </div>
+  )
 }
