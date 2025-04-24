@@ -1,8 +1,9 @@
 import { openaiProvider } from "./openai-provider"
 import { deepInfraProvider } from "./deepinfra-provider"
-import type { SearchProvider } from "./types"
+import type { SearchProvider } from "@/lib/search-providers/types"
 
-export * from "./types"
+// Export types from our local types file
+export * from "@/lib/search-providers/types"
 
 const providers: SearchProvider[] = [openaiProvider, deepInfraProvider]
 

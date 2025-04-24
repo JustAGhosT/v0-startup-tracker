@@ -1,7 +1,5 @@
-import { generateText } from "ai"
-import { openai } from "@ai-sdk/openai"
 import { getOpenAIConfig } from "@/lib/env"
-import type { SearchProvider, SearchOptions } from "./types"
+import type { SearchProvider, SearchOptions } from "@/lib/search-providers/types"
 import type { StartupProgram } from "@/lib/types"
 import { checkProviderConfiguration } from "@/lib/actions/search-actions"
 
@@ -92,6 +90,10 @@ export const openaiProvider: SearchProvider = {
    `
 
     try {
+      // Import the AI SDK dynamically to ensure it's only used on the server
+      const { generateText } = await import("ai")
+      const { openai } = await import("@ai-sdk/openai")
+
       const { text } = await generateText({
         model: openai("gpt-4o", {
           apiKey,

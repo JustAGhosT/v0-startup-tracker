@@ -1,4 +1,4 @@
-import type { SearchResult } from "./search-providers/types"
+import type { SearchResult } from "@/lib/search-providers/types"
 
 const CACHE_KEY_PREFIX = "startup-tracker:search-cache:"
 const HISTORY_KEY = "startup-tracker:search-history"

@@ -1,6 +1,6 @@
 import { checkProviderConfiguration } from "@/lib/actions/search-actions"
 import { getDeepInfraConfig } from "@/lib/env"
-import type { SearchProvider, SearchOptions } from "./types"
+import type { SearchProvider, SearchOptions } from "@/lib/search-providers/types"
 import type { StartupProgram } from "@/lib/types"
 
 export const deepInfraProvider: SearchProvider = {
