@@ -1,21 +1,40 @@
 import { NextResponse } from "next/server"
 import type { NextRequest } from "next/server"
+import { createMiddlewareClient } from "@supabase/auth-helpers-nextjs"
 
-export function middleware(request: NextRequest) {
-  // Simple middleware that doesn't cause redirect loops
-  // Only redirect if absolutely necessary
+export async function middleware(request: NextRequest) {
+  // Create a Supabase client configured to use cookies
+  const supabase = createMiddlewareClient({ req: request, res: NextResponse.next() })
 
-  // Check if we're already on the dashboard to avoid loops
-  if (request.nextUrl.pathname === "/dashboard") {
+  // Refresh session if expired - required for Server Components
+  // https://supabase.com/docs/guides/auth/auth-helpers/nextjs#managing-session-with-middleware
+  await supabase.auth.getSession()
+
+  // Get the pathname from the URL
+  const { pathname } = request.nextUrl
+
+  // Public routes that don't require authentication
+  const publicRoutes = ["/", "/login", "/signup"]
+  const isPublicRoute = publicRoutes.some((route) => pathname === route)
+
+  // Check if the user is authenticated
+  const {
+    data: { session },
+  } = await supabase.auth.getSession()
+
+  // If the user is on a public route, let them proceed
+  if (isPublicRoute) {
     return NextResponse.next()
   }
 
-  // For the root path, let the page component handle the redirect
-  if (request.nextUrl.pathname === "/") {
-    return NextResponse.next()
+  // If the user is on a protected route and is not authenticated, redirect to login
+  if (!session && pathname.startsWith("/dashboard")) {
+    const redirectUrl = new URL("/login", request.url)
+    redirectUrl.searchParams.set("redirect", pathname)
+    return NextResponse.redirect(redirectUrl)
   }
 
-  // For other paths, proceed normally
+  // For all other cases, proceed
   return NextResponse.next()
 }
 

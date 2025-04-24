@@ -1,9 +1,8 @@
 "use client"
 
-import { useState } from "react"
-import { useRouter } from "next/navigation"
+import { useState, useEffect } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
-import { getSupabaseClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import { Input } from "@/components/ui/input"
@@ -11,6 +10,7 @@ import { useToast } from "@/components/ui/use-toast"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import * as z from "zod"
+import { useAuth } from "@/contexts/auth-context"
 
 const formSchema = z.object({
   email: z.string().email({
@@ -24,8 +24,15 @@ const formSchema = z.object({
 export function LoginForm() {
   const [isLoading, setIsLoading] = useState(false)
   const router = useRouter()
+  const searchParams = useSearchParams()
   const { toast } = useToast()
-  const supabase = getSupabaseClient()
+  const { signIn } = useAuth()
+
+  // Get redirect path from URL or session storage
+  const redirectPath =
+    searchParams.get("redirect") ||
+    (typeof window !== "undefined" ? sessionStorage.getItem("redirectAfterLogin") : null) ||
+    "/dashboard"
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -35,14 +42,18 @@ export function LoginForm() {
     },
   })
 
+  // Clear the redirect path from session storage after reading it
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      sessionStorage.removeItem("redirectAfterLogin")
+    }
+  }, [])
+
   async function onSubmit(values: z.infer<typeof formSchema>) {
     setIsLoading(true)
 
     try {
-      const { error } = await supabase.auth.signInWithPassword({
-        email: values.email,
-        password: values.password,
-      })
+      const { error } = await signIn(values.email, values.password)
 
       if (error) {
         toast({
@@ -53,12 +64,12 @@ export function LoginForm() {
         return
       }
 
-      router.refresh()
-      router.push("/dashboard")
-    } catch (error) {
+      // Successful login - redirect to the intended page
+      router.push(redirectPath)
+    } catch (error: any) {
       toast({
         title: "Error",
-        description: "Something went wrong. Please try again.",
+        description: error.message || "Something went wrong. Please try again.",
         variant: "destructive",
       })
     } finally {

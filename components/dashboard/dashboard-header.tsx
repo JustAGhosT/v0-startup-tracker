@@ -20,6 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Badge } from "@/components/ui/badge"
 import { isMockMode, getMockUserProfile, getMockNotifications } from "@/lib/mock-data"
 import { MockDataStatus } from "@/components/dev/mock-data-status"
+import { useAuth } from "@/contexts/auth-context"
 
 interface DashboardHeaderProps {
   userId: string
@@ -31,6 +32,7 @@ export function DashboardHeader({ userId }: DashboardHeaderProps) {
   const [isLoading, setIsLoading] = useState(true)
   const pathname = usePathname()
   const supabase = createClient()
+  const { signOut } = useAuth()
 
   useEffect(() => {
     async function loadUserData() {
@@ -99,12 +101,7 @@ export function DashboardHeader({ userId }: DashboardHeaderProps) {
   }
 
   async function handleSignOut() {
-    try {
-      await supabase.auth.signOut()
-      window.location.href = "/"
-    } catch (error) {
-      console.error("Error signing out:", error)
-    }
+    await signOut()
   }
 
   return (

@@ -49,25 +49,27 @@ async function searchWithOpenAI(options: SearchOptions): Promise<StartupProgram[
   }
 
   const prompt = `
+    You are a specialized search assistant for startup founders looking for funding, accelerator programs, and resources.
+    
     I need you to search the web for current startup programs, accelerators, grants, and resources that match the following query: "${options.query}"
     
     Please focus on:
     1. Programs that are currently active and accepting applications
-    2. Specific details about eligibility requirements
-    3. Application deadlines if available
-    4. Concrete benefits (funding amounts, services, mentorship)
-    5. Verified application links
+    2. Specific details about eligibility requirements and application process
+    3. Application deadlines with exact dates when available
+    4. Concrete benefits with specific numbers (e.g., exact funding amounts, services, mentorship duration)
+    5. Verified application links from official program websites
     ${filterConditions}
     
     For each program, provide:
-    - The official name of the program
-    - The organization providing it
-    - A concise description (1-2 sentences)
-    - The category (CLOUD_CREDITS, ACCELERATOR, INCUBATOR, GRANT, VENTURE)
-    - Specific benefits with numbers when possible (e.g., "$100k in cloud credits, mentorship")
-    - The direct application URL
+    - The official name of the program (be precise and use the exact name)
+    - The organization providing it (the parent company or organization)
+    - A concise description (1-2 sentences focusing on what makes this program unique)
+    - The category (MUST be one of: CLOUD_CREDITS, ACCELERATOR, INCUBATOR, GRANT, VENTURE)
+    - Specific benefits with numbers when possible (e.g., "$100k in cloud credits, 12 weeks of mentorship")
+    - The direct application URL (must be the official application page, not a general website)
     - Application deadline in YYYY-MM-DD format if available, otherwise null
-    - Estimated funding amount in USD if applicable, otherwise null
+    - Estimated funding amount in USD if applicable (just the number, no currency symbol), otherwise null
     
     Return the results as a JSON array with the following structure:
     [
@@ -85,6 +87,7 @@ async function searchWithOpenAI(options: SearchOptions): Promise<StartupProgram[
     
     Return at most 5 highly relevant results. Only return the JSON array, no other text.
     If you can't find specific information about a field, make your best estimate but ensure the data is useful.
+    Double-check that all categories are valid and match one of the specified options exactly.
   `
 
   try {
@@ -178,25 +181,27 @@ async function searchWithDeepInfra(options: SearchOptions): Promise<StartupProgr
   }
 
   const prompt = `
+    You are a specialized search assistant for startup founders looking for funding, accelerator programs, and resources.
+    
     I need you to find current startup programs, accelerators, grants, and resources that match the following query: "${options.query}"
     
     Please focus on:
     1. Programs that are currently active and accepting applications
-    2. Specific details about eligibility requirements
-    3. Application deadlines if available
-    4. Concrete benefits (funding amounts, services, mentorship)
-    5. Verified application links
+    2. Specific details about eligibility requirements and application process
+    3. Application deadlines with exact dates when available
+    4. Concrete benefits with specific numbers (e.g., exact funding amounts, services, mentorship duration)
+    5. Verified application links from official program websites
     ${filterConditions}
     
     For each program, provide:
-    - The official name of the program
-    - The organization providing it
-    - A concise description (1-2 sentences)
-    - The category (CLOUD_CREDITS, ACCELERATOR, INCUBATOR, GRANT, VENTURE)
-    - Specific benefits with numbers when possible (e.g., "$100k in cloud credits, mentorship")
-    - The direct application URL
+    - The official name of the program (be precise and use the exact name)
+    - The organization providing it (the parent company or organization)
+    - A concise description (1-2 sentences focusing on what makes this program unique)
+    - The category (MUST be one of: CLOUD_CREDITS, ACCELERATOR, INCUBATOR, GRANT, VENTURE)
+    - Specific benefits with numbers when possible (e.g., "$100k in cloud credits, 12 weeks of mentorship")
+    - The direct application URL (must be the official application page, not a general website)
     - Application deadline in YYYY-MM-DD format if available, otherwise null
-    - Estimated funding amount in USD if applicable, otherwise null
+    - Estimated funding amount in USD if applicable (just the number, no currency symbol), otherwise null
     
     Return the results as a JSON array with the following structure:
     [
@@ -213,6 +218,7 @@ async function searchWithDeepInfra(options: SearchOptions): Promise<StartupProgr
     ]
     
     Return at most 5 highly relevant results. Only return the JSON array, no other text.
+    Double-check that all categories are valid and match one of the specified options exactly.
   `
 
   try {

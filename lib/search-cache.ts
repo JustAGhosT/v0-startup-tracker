@@ -108,6 +108,9 @@ export function addToSearchHistory(item: SearchHistoryItem): void {
 
     // Save back to localStorage
     localStorage.setItem(HISTORY_KEY, JSON.stringify(history))
+
+    // Dispatch an event to notify other components
+    window.dispatchEvent(new CustomEvent("search-history-updated"))
   } catch (error) {
     console.error("Error adding to search history:", error)
   }
@@ -130,6 +133,9 @@ export function clearSearchHistory(): void {
 
   try {
     localStorage.removeItem(HISTORY_KEY)
+
+    // Dispatch an event to notify other components
+    window.dispatchEvent(new CustomEvent("search-history-updated"))
   } catch (error) {
     console.error("Error clearing search history:", error)
   }

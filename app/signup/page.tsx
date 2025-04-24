@@ -1,16 +1,24 @@
 import { SignupForm } from "@/components/auth/signup-form"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import Link from "next/link"
 
 export default function SignupPage() {
-  // For testing, we'll just render the signup form
   return (
-    <div className="container flex h-screen w-screen flex-col items-center justify-center">
-      <div className="mx-auto flex w-full flex-col justify-center space-y-6 sm:w-[350px]">
-        <div className="flex flex-col space-y-2 text-center">
-          <h1 className="text-2xl font-semibold tracking-tight">Create an account</h1>
-          <p className="text-sm text-muted-foreground">Enter your details to create your account</p>
-        </div>
-        <SignupForm />
-      </div>
+    <div className="flex min-h-screen items-center justify-center bg-muted/30 p-4">
+      <Card className="mx-auto w-full max-w-md">
+        <CardHeader className="space-y-1 text-center">
+          <CardTitle className="text-2xl font-bold">Create an account</CardTitle>
+          <CardDescription>Enter your details to create your account</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <SignupForm />
+          <div className="mt-4 text-center text-sm">
+            <Link href="/" className="text-muted-foreground hover:underline">
+              Back to home
+            </Link>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   )
 }

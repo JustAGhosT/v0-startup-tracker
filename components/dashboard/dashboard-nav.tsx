@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { usePathname, useRouter } from "next/navigation"
+import { usePathname } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import type { Team } from "@/lib/database.types"
 import {
@@ -42,6 +42,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { isMockMode, getMockUserProfile, getMockTeams, getActiveTeamId } from "@/lib/mock-data"
+import { useAuth } from "@/contexts/auth-context"
 
 interface DashboardNavProps {
   userId: string
@@ -54,9 +55,9 @@ export function DashboardNav({ userId, userTeams = [] }: DashboardNavProps) {
   const [userProfile, setUserProfile] = useState<any>(null)
   const [isLoading, setIsLoading] = useState(true)
   const pathname = usePathname()
-  const router = useRouter()
   const { toast } = useToast()
   const supabase = createClient()
+  const { signOut, user } = useAuth()
 
   useEffect(() => {
     async function loadUserData() {
@@ -155,7 +156,7 @@ export function DashboardNav({ userId, userTeams = [] }: DashboardNavProps) {
 
     loadUserData()
     // Only include stable dependencies to prevent infinite loops
-  }, [userId, supabase, toast])
+  }, [userId, supabase, toast, userTeams])
 
   const handleTeamChange = (teamId: string) => {
     setActiveTeam(teamId)
@@ -166,17 +167,7 @@ export function DashboardNav({ userId, userTeams = [] }: DashboardNavProps) {
   }
 
   async function handleSignOut() {
-    try {
-      await supabase.auth.signOut()
-      router.push("/")
-    } catch (error) {
-      console.error("Error signing out:", error)
-      toast({
-        title: "Error",
-        description: "Failed to sign out. Please try again.",
-        variant: "destructive",
-      })
-    }
+    await signOut()
   }
 
   // Check if path starts with the given route
