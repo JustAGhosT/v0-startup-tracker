@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
@@ -11,9 +11,17 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useToast } from "@/components/ui/use-toast"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import type { Tables } from "@/lib/database.types"
-import { searchStartupPrograms, type StartupProgram } from "@/lib/deep-infra"
-import { Loader2, Search, ExternalLink, Plus } from "lucide-react"
+import type { StartupProgram } from "@/lib/types"
+import { Loader2, Search, ExternalLink, Plus, AlertCircle, Clock } from "lucide-react"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { SearchHistory } from "@/components/search/search-history"
+import { SearchFilters } from "@/components/search/search-filters"
+import { ProviderSelector } from "@/components/search/provider-selector"
+import { getSearchProviders, type SearchOptions } from "@/lib/search-providers"
+import { cacheSearchResult, getCachedSearchResult } from "@/lib/search-cache"
+import { searchPrograms } from "@/lib/actions/search-actions"
 
 interface ProgramDiscoveryProps {
   teams: Tables<"teams">[]
@@ -24,9 +32,39 @@ export function ProgramDiscovery({ teams }: ProgramDiscoveryProps) {
   const [isSearching, setIsSearching] = useState(false)
   const [results, setResults] = useState<StartupProgram[]>([])
   const [selectedTeam, setSelectedTeam] = useState(teams[0]?.id || "")
+  const [searchError, setSearchError] = useState<string | null>(null)
+  const [activeTab, setActiveTab] = useState<"search" | "history" | "providers">("search")
+  const [selectedProviderId, setSelectedProviderId] = useState<string>("openai") // Default to OpenAI
+  const [isCacheHit, setIsCacheHit] = useState(false)
+  const [filters, setFilters] = useState<SearchOptions["filters"]>({
+    category: [],
+    deadline: "all",
+  })
+
   const router = useRouter()
   const { toast } = useToast()
   const supabase = createClient()
+
+  // Initialize providers and default provider
+  useEffect(() => {
+    const initializeProviders = async () => {
+      try {
+        const providers = getSearchProviders()
+        // Find the first configured provider
+        for (const provider of providers) {
+          const isConfigured = await provider.isConfigured()
+          if (isConfigured) {
+            setSelectedProviderId(provider.id)
+            break
+          }
+        }
+      } catch (error) {
+        console.error("Error initializing providers:", error)
+      }
+    }
+
+    initializeProviders()
+  }, [])
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -35,11 +73,45 @@ export function ProgramDiscovery({ teams }: ProgramDiscoveryProps) {
 
     setIsSearching(true)
     setResults([])
+    setSearchError(null)
+    setIsCacheHit(false)
 
     try {
-      const programs = await searchStartupPrograms(query)
-      setResults(programs)
+      // Check cache first
+      const cachedResult = getCachedSearchResult(query, filters)
+
+      if (cachedResult && cachedResult.provider === selectedProviderId) {
+        setResults(cachedResult.programs)
+        setIsCacheHit(true)
+        setIsSearching(false)
+        return
+      }
+
+      // Use server action to perform the search
+      const programs = await searchPrograms(selectedProviderId, { query, filters })
+
+      // Cache the result
+      cacheSearchResult({
+        programs,
+        provider: selectedProviderId,
+        timestamp: Date.now(),
+        query,
+        filters,
+      })
+
+      if (programs.length === 0) {
+        setSearchError("No matching programs found. Try a different search query or be more specific.")
+      } else {
+        setResults(programs)
+      }
     } catch (error: any) {
+      // Check for API key configuration errors
+      if (error.message?.includes("API key")) {
+        setSearchError(error.message)
+      } else {
+        setSearchError(error.message || "Failed to search for programs. Please try again.")
+      }
+
       toast({
         title: "Error",
         description: error.message || "Failed to search for programs. Please try again.",
@@ -92,6 +164,20 @@ export function ProgramDiscovery({ teams }: ProgramDiscoveryProps) {
     }
   }
 
+  const handleSelectFromHistory = (historyQuery: string, historyFilters?: any) => {
+    setQuery(historyQuery)
+    if (historyFilters) {
+      setFilters(historyFilters)
+    }
+    setActiveTab("search")
+
+    // Trigger search automatically
+    setTimeout(() => {
+      const form = document.getElementById("search-form") as HTMLFormElement
+      if (form) form.dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }))
+    }, 100)
+  }
+
   const getCategoryBadge = (category: string) => {
     switch (category) {
       case "CLOUD_CREDITS":
@@ -131,115 +217,172 @@ export function ProgramDiscovery({ teams }: ProgramDiscoveryProps) {
 
   return (
     <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Search for Startup Programs</CardTitle>
-          <CardDescription>
-            Use AI to find relevant startup programs, accelerators, grants, and resources
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-4">
-            <div className="flex-1">
-              <Input
-                placeholder="e.g., AI startups in healthcare, cloud credits for SaaS companies..."
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                disabled={isSearching}
-              />
-            </div>
-            <div>
-              <Select value={selectedTeam} onValueChange={setSelectedTeam} disabled={isSearching}>
-                <SelectTrigger className="w-[180px]">
-                  <SelectValue placeholder="Select team" />
-                </SelectTrigger>
-                <SelectContent>
-                  {teams.map((team) => (
-                    <SelectItem key={team.id} value={team.id}>
-                      {team.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <Button type="submit" disabled={isSearching || !query.trim()}>
-              {isSearching ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Searching...
-                </>
-              ) : (
-                <>
-                  <Search className="mr-2 h-4 w-4" />
-                  Search
-                </>
-              )}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as any)}>
+        <TabsList>
+          <TabsTrigger value="search">Search</TabsTrigger>
+          <TabsTrigger value="history">History</TabsTrigger>
+          <TabsTrigger value="providers">Providers</TabsTrigger>
+        </TabsList>
 
-      {isSearching && (
-        <div className="flex flex-col items-center justify-center py-12">
-          <Loader2 className="h-8 w-8 animate-spin text-primary mb-4" />
-          <p className="text-muted-foreground">Searching for programs...</p>
-        </div>
-      )}
-
-      {!isSearching && results.length > 0 && (
-        <div className="space-y-4">
-          <h2 className="text-xl font-semibold">Search Results</h2>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {results.map((program, index) => (
-              <Card key={index}>
-                <CardHeader>
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <CardTitle className="text-lg">{program.name}</CardTitle>
-                      <CardDescription>{program.provider}</CardDescription>
-                    </div>
-                    {getCategoryBadge(program.category)}
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-sm mb-4">{program.description}</p>
-                  <div className="space-y-2">
-                    <h4 className="text-sm font-medium">Benefits:</h4>
-                    <p className="text-sm text-muted-foreground">{program.benefits}</p>
-                  </div>
-                  {program.deadline && (
-                    <div className="mt-2">
-                      <p className="text-sm">
-                        <span className="font-medium">Deadline:</span> {new Date(program.deadline).toLocaleDateString()}
-                      </p>
-                    </div>
+        <TabsContent value="search" className="space-y-6 mt-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Search for Startup Programs</CardTitle>
+              <CardDescription>
+                Find relevant and current startup programs, accelerators, grants, and resources
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form id="search-form" onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-4">
+                <div className="flex-1">
+                  <Input
+                    placeholder="e.g., AI startups in healthcare, cloud credits for SaaS companies..."
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    disabled={isSearching}
+                  />
+                </div>
+                <div>
+                  <Select value={selectedTeam} onValueChange={setSelectedTeam} disabled={isSearching}>
+                    <SelectTrigger className="w-[180px]">
+                      <SelectValue placeholder="Select team" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {teams.map((team) => (
+                        <SelectItem key={team.id} value={team.id}>
+                          {team.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Button type="submit" disabled={isSearching || !query.trim()}>
+                  {isSearching ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Searching...
+                    </>
+                  ) : (
+                    <>
+                      <Search className="mr-2 h-4 w-4" />
+                      Search
+                    </>
                   )}
-                </CardContent>
-                <CardFooter className="flex justify-between">
-                  {program.applicationUrl && (
-                    <Button variant="outline" size="sm" asChild>
-                      <a href={program.applicationUrl} target="_blank" rel="noopener noreferrer">
-                        <ExternalLink className="mr-2 h-4 w-4" />
-                        Visit Website
-                      </a>
-                    </Button>
-                  )}
-                  <Button size="sm" onClick={() => handleAddProgram(program)}>
-                    <Plus className="mr-2 h-4 w-4" />
-                    Add Program
-                  </Button>
-                </CardFooter>
-              </Card>
-            ))}
-          </div>
-        </div>
-      )}
+                </Button>
+              </form>
 
-      {!isSearching && query && results.length === 0 && (
-        <div className="text-center py-12">
-          <p className="text-muted-foreground">No programs found. Try a different search query.</p>
-        </div>
-      )}
+              <div className="mt-4">
+                <SearchFilters filters={filters} onFiltersChange={setFilters} />
+              </div>
+
+              <div className="mt-4 text-sm text-muted-foreground">
+                <p>
+                  This search uses AI with web browsing capabilities to find current startup programs matching your
+                  query. Results include active programs with application details and benefits.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+
+          {isSearching && (
+            <div className="flex flex-col items-center justify-center py-12">
+              <Loader2 className="h-8 w-8 animate-spin text-primary mb-4" />
+              <p className="text-muted-foreground">Searching for programs...</p>
+              <p className="text-xs text-muted-foreground mt-2">This may take up to 30 seconds</p>
+            </div>
+          )}
+
+          {isCacheHit && !isSearching && results.length > 0 && (
+            <Alert>
+              <Clock className="h-4 w-4" />
+              <AlertTitle>Using cached results</AlertTitle>
+              <AlertDescription>
+                These results were retrieved from cache. They were last updated within the past 24 hours.
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {searchError && !isSearching && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>Error</AlertTitle>
+              <AlertDescription>{searchError}</AlertDescription>
+            </Alert>
+          )}
+
+          {!isSearching && results.length > 0 && (
+            <div className="space-y-4">
+              <h2 className="text-xl font-semibold">Search Results</h2>
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {results.map((program, index) => (
+                  <Card key={index} className="flex flex-col">
+                    <CardHeader>
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <CardTitle className="text-lg">{program.name}</CardTitle>
+                          <CardDescription>{program.provider}</CardDescription>
+                        </div>
+                        {getCategoryBadge(program.category)}
+                      </div>
+                    </CardHeader>
+                    <CardContent className="flex-1">
+                      <p className="text-sm mb-4">{program.description}</p>
+                      <div className="space-y-2">
+                        <h4 className="text-sm font-medium">Benefits:</h4>
+                        <p className="text-sm text-muted-foreground">{program.benefits}</p>
+                      </div>
+                      {program.deadline && (
+                        <div className="mt-2">
+                          <p className="text-sm">
+                            <span className="font-medium">Deadline:</span>{" "}
+                            {new Date(program.deadline).toLocaleDateString()}
+                          </p>
+                        </div>
+                      )}
+                      {program.estimatedFunding && (
+                        <div className="mt-2">
+                          <p className="text-sm">
+                            <span className="font-medium">Estimated Funding:</span> $
+                            {program.estimatedFunding.toLocaleString()}
+                          </p>
+                        </div>
+                      )}
+                    </CardContent>
+                    <CardFooter className="flex justify-between pt-4 border-t">
+                      {program.applicationUrl && (
+                        <Button variant="outline" size="sm" asChild>
+                          <a href={program.applicationUrl} target="_blank" rel="noopener noreferrer">
+                            <ExternalLink className="mr-2 h-4 w-4" />
+                            Visit Website
+                          </a>
+                        </Button>
+                      )}
+                      <Button size="sm" onClick={() => handleAddProgram(program)}>
+                        <Plus className="mr-2 h-4 w-4" />
+                        Add Program
+                      </Button>
+                    </CardFooter>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {!isSearching && query && results.length === 0 && !searchError && (
+            <div className="text-center py-12">
+              <p className="text-muted-foreground">No programs found. Try a different search query.</p>
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="history" className="mt-6">
+          <SearchHistory onSelectQuery={handleSelectFromHistory} />
+        </TabsContent>
+
+        <TabsContent value="providers" className="mt-6">
+          <ProviderSelector selectedProviderId={selectedProviderId} onProviderChange={setSelectedProviderId} />
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }

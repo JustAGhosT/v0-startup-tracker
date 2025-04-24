@@ -61,11 +61,11 @@
     "chart.js": "latest",
     "@supabase/supabase-js": "latest",
     "uuid": "latest",
-    "ai": "latest",
-    "@ai-sdk/deepinfra": "latest",
     "react-big-calendar": "latest",
     "react-chartjs-2": "latest",
-    "@supabase/auth-helpers-nextjs": "latest"
+    "@supabase/auth-helpers-nextjs": "latest",
+    "ai": "latest",
+    "@ai-sdk/openai": "latest"
   },
   "devDependencies": {
     "@types/node": "^22",
