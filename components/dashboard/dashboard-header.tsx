@@ -1,8 +1,9 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import { createClient } from "@/lib/supabase/client"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -15,14 +16,66 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Bell, LogOut, Plus, Settings } from "lucide-react"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Badge } from "@/components/ui/badge"
+import { isMockMode, getMockNotifications } from "@/lib/mock-data"
 import { MockDataStatus } from "@/components/dev/mock-data-status"
 import { useAuth } from "@/contexts/auth-context"
 
-export function DashboardHeader() {
+interface DashboardHeaderProps {
+  userId: string
+  userProfile?: any
+}
+
+export function DashboardHeader({ userId, userProfile: initialProfile }: DashboardHeaderProps) {
+  const [userProfile, setUserProfile] = useState<any>(initialProfile || null)
   const [notifications, setNotifications] = useState<any[]>([])
+  const [isLoading, setIsLoading] = useState(!initialProfile)
   const pathname = usePathname()
-  const { user, signOut } = useAuth()
+  const supabase = createClient()
+  const { signOut } = useAuth()
+
+  useEffect(() => {
+    // If we already have the profile from server props, skip loading
+    if (initialProfile) {
+      setUserProfile(initialProfile)
+      setIsLoading(false)
+    }
+
+    async function loadNotifications() {
+      try {
+        setIsLoading(true)
+
+        // Check if we're using mock data
+        if (isMockMode(userId)) {
+          try {
+            const notificationsData = await getMockNotifications()
+            setNotifications(Array.isArray(notificationsData) ? notificationsData : [])
+          } catch (error) {
+            console.error("Error loading mock notifications:", error)
+            setNotifications([])
+          }
+        } else {
+          // Real data flow - query the database
+          // Load notifications
+          const { data: notificationData, error: notificationError } = await supabase
+            .from("program_activities")
+            .select("*")
+            .order("created_at", { ascending: false })
+            .limit(5)
+
+          if (notificationError) throw notificationError
+          setNotifications(notificationData || [])
+        }
+      } catch (error) {
+        console.error("Error loading notifications:", error)
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
+    loadNotifications()
+  }, [supabase, userId, initialProfile])
 
   // Get page title based on current path
   const getPageTitle = () => {
@@ -36,6 +89,10 @@ export function DashboardHeader() {
     if (pathname?.startsWith("/dashboard/programs/")) return "Program Details"
     if (pathname === "/dashboard/calendar") return "Calendar"
     return "Dashboard"
+  }
+
+  async function handleSignOut() {
+    await signOut()
   }
 
   return (
@@ -72,7 +129,30 @@ export function DashboardHeader() {
           <DropdownMenuContent align="end" className="w-80">
             <DropdownMenuLabel>Notifications</DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <div className="p-4 text-center text-sm text-muted-foreground">No new notifications</div>
+            {notifications.length === 0 ? (
+              <div className="p-4 text-center text-sm text-muted-foreground">No new notifications</div>
+            ) : Array.isArray(notifications) ? (
+              notifications.map((notification) => (
+                <DropdownMenuItem key={notification.id} className="cursor-pointer">
+                  <div className="flex flex-col gap-1">
+                    <span className="text-sm font-medium">
+                      {notification.action} - {notification.details?.program?.name || "Program"}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {new Date(notification.created_at).toLocaleString()}
+                    </span>
+                  </div>
+                </DropdownMenuItem>
+              ))
+            ) : (
+              <div className="p-4 text-center text-sm text-muted-foreground">Error loading notifications</div>
+            )}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link href="/dashboard/activity" className="cursor-pointer justify-center">
+                View all notifications
+              </Link>
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
 
@@ -81,18 +161,21 @@ export function DashboardHeader() {
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" className="rounded-full">
               <Avatar className="h-8 w-8">
-                <AvatarImage
-                  src={user?.user_metadata?.avatar_url || ""}
-                  alt={user?.user_metadata?.full_name || "User"}
-                />
+                <AvatarImage src={userProfile?.avatar_url || ""} alt={userProfile?.full_name || "User"} />
                 <AvatarFallback>
-                  {user?.user_metadata?.full_name?.charAt(0) || user?.email?.charAt(0) || "U"}
+                  {isLoading ? (
+                    <Skeleton className="h-full w-full rounded-full" />
+                  ) : (
+                    userProfile?.full_name?.charAt(0) || "U"
+                  )}
                 </AvatarFallback>
               </Avatar>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuLabel>{user?.user_metadata?.full_name || user?.email || "User"}</DropdownMenuLabel>
+            <DropdownMenuLabel>
+              {isLoading ? <Skeleton className="h-4 w-[100px]" /> : userProfile?.full_name || "User"}
+            </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
               <Link href="/dashboard/settings">
@@ -101,7 +184,7 @@ export function DashboardHeader() {
               </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => signOut()}>
+            <DropdownMenuItem onClick={handleSignOut}>
               <LogOut className="mr-2 h-4 w-4" />
               <span>Log out</span>
             </DropdownMenuItem>

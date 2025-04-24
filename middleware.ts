@@ -1,12 +1,15 @@
 import { NextResponse } from "next/server"
 import type { NextRequest } from "next/server"
 import { createMiddlewareClient } from "@supabase/auth-helpers-nextjs"
+import type { Database } from "@/lib/database.types"
 
 export async function middleware(request: NextRequest) {
-  // Create a Supabase client configured to use cookies
-  const supabase = createMiddlewareClient({ req: request, res: NextResponse.next() })
+  const response = NextResponse.next()
 
-  // Refresh session if expired - required for Server Components
+  // Create a Supabase client configured to use cookies
+  const supabase = createMiddlewareClient<Database>({ req: request, res: response })
+
+  // Refresh session if expired - this is key for session persistence
   const {
     data: { session },
   } = await supabase.auth.getSession()
@@ -15,27 +18,26 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
 
   // Public routes that don't require authentication
-  const publicRoutes = ["/", "/login", "/signup"]
-
-  // Check if the current path is a public route
-  const isPublicRoute = publicRoutes.some((route) => pathname === route)
+  const publicRoutes = ["/", "/login", "/signup", "/auth/callback"]
+  const isPublicRoute = publicRoutes.some((route) => pathname === route || pathname.startsWith(route))
 
   // If the user is on a public route, let them proceed
   if (isPublicRoute) {
-    return NextResponse.next()
+    return response
   }
 
   // If the user is on a protected route and is not authenticated, redirect to login
-  if (!session && !pathname.startsWith("/api") && !pathname.includes("/_next/")) {
-    const loginUrl = new URL("/login", request.url)
-    loginUrl.searchParams.set("redirect", pathname)
-    return NextResponse.redirect(loginUrl)
+  if (!session && pathname.startsWith("/dashboard")) {
+    const redirectUrl = new URL("/login", request.url)
+    redirectUrl.searchParams.set("redirect", pathname)
+    return NextResponse.redirect(redirectUrl)
   }
 
-  return NextResponse.next()
+  // For all other cases, proceed
+  return response
 }
 
 // Specify paths this middleware should run on
 export const config = {
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|.*\\.svg).*)"],
 }

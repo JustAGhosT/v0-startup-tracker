@@ -1,10 +1,8 @@
 import { Suspense } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import Link from "next/link"
-import { Skeleton } from "@/components/ui/skeleton"
-
-// Client component to handle search params
 import { LoginRedirectHandler } from "@/components/auth/login-redirect-handler"
+import { Skeleton } from "@/components/ui/skeleton"
+import Link from "next/link"
 
 export default function LoginPage() {
   return (
@@ -41,8 +39,8 @@ function LoginFormSkeleton() {
         <Skeleton className="h-10 w-full" />
       </div>
       <Skeleton className="h-10 w-full" />
-      <div className="pt-2">
-        <Skeleton className="mx-auto h-4 w-48" />
+      <div className="text-center">
+        <Skeleton className="mx-auto h-4 w-40" />
       </div>
     </div>
   )

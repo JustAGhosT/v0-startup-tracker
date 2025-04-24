@@ -165,3 +165,4 @@ export type Tables<T extends keyof Database["public"]["Tables"]> =
   Database["public"]["Tables"][T]["Row"]
 
 export type Program = Database["public"]["Tables"]["programs"]["Row"]
+export type Team = Database["public"]["Tables"]["teams"]["Row"]

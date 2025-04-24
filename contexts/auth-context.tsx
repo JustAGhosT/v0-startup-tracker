@@ -24,50 +24,86 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter()
   const supabase = createClient()
 
-  // Initial session check
+  // Initialize auth state and set up session persistence
   useEffect(() => {
-    const checkSession = async () => {
+    const initializeAuth = async () => {
+      setIsLoading(true)
+
       try {
+        // Get current session - this will use the stored session from cookies
         const {
-          data: { session },
-          error,
+          data: { session: currentSession },
+          error: sessionError,
         } = await supabase.auth.getSession()
 
-        if (error) {
-          console.error("Error checking session:", error)
+        if (sessionError) {
+          console.error("Error getting session:", sessionError)
         }
 
-        setSession(session)
-        setUser(session?.user || null)
+        if (currentSession) {
+          setSession(currentSession)
+          setUser(currentSession.user)
+
+          // If session is expired but refresh token is valid, this will refresh it
+          const { data: refreshedSession, error: refreshError } = await supabase.auth.refreshSession()
+
+          if (refreshError) {
+            console.error("Error refreshing session:", refreshError)
+          } else if (refreshedSession && refreshedSession.session) {
+            setSession(refreshedSession.session)
+            setUser(refreshedSession.session.user)
+          }
+        }
+
+        // Set up auth state change listener
+        const {
+          data: { subscription },
+        } = supabase.auth.onAuthStateChange((event, newSession) => {
+          console.log("Auth state changed:", event)
+
+          // Update auth state when it changes
+          setSession(newSession)
+          setUser(newSession?.user || null)
+
+          if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
+            // Force a router refresh to update server components
+            router.refresh()
+          } else if (event === "SIGNED_OUT") {
+            // Clear session and redirect to login
+            setSession(null)
+            setUser(null)
+            router.push("/login")
+            router.refresh()
+          }
+        })
+
+        return () => {
+          subscription.unsubscribe()
+        }
       } catch (error) {
-        console.error("Unexpected error checking session:", error)
+        console.error("Error initializing auth:", error)
       } finally {
         setIsLoading(false)
       }
     }
 
-    checkSession()
+    initializeAuth()
+  }, [supabase, router])
 
-    // Set up auth state change listener
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session)
-      setUser(session?.user || null)
-      router.refresh()
-    })
-
-    return () => {
-      subscription.unsubscribe()
-    }
-  }, [router, supabase])
-
+  // Sign in function with session persistence
   const signIn = async (email: string, password: string) => {
     try {
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password,
       })
+
+      if (!error && data.session) {
+        setSession(data.session)
+        setUser(data.user)
+        router.refresh()
+      }
+
       return { error }
     } catch (error) {
       console.error("Error signing in:", error)
@@ -75,17 +111,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  // Sign up function with profile creation
   const signUp = async (email: string, password: string, fullName: string) => {
     try {
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
           data: {
             full_name: fullName,
           },
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
         },
       })
+
+      // If email confirmation is not required, set the session
+      if (!error && data.session) {
+        setSession(data.session)
+        setUser(data.user)
+
+        // Create profile record
+        if (data.user) {
+          await supabase.from("profiles").upsert({
+            id: data.user.id,
+            email: data.user.email || email,
+            full_name: fullName,
+            updated_at: new Date().toISOString(),
+          })
+        }
+      }
+
       return { error }
     } catch (error) {
       console.error("Error signing up:", error)
@@ -93,42 +148,49 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  // Sign out function that clears session
   const signOut = async () => {
     try {
       await supabase.auth.signOut()
+      setSession(null)
+      setUser(null)
       router.push("/login")
+      router.refresh()
     } catch (error) {
       console.error("Error signing out:", error)
     }
   }
 
+  // Refresh session function
   const refreshSession = async () => {
     try {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession()
-      setSession(session)
-      setUser(session?.user || null)
+      const { data, error } = await supabase.auth.refreshSession()
+
+      if (error) {
+        console.error("Error refreshing session:", error)
+        return
+      }
+
+      if (data.session) {
+        setSession(data.session)
+        setUser(data.session.user)
+      }
     } catch (error) {
       console.error("Error refreshing session:", error)
     }
   }
 
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        session,
-        isLoading,
-        signIn,
-        signUp,
-        signOut,
-        refreshSession,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
-  )
+  const value = {
+    user,
+    session,
+    isLoading,
+    signIn,
+    signUp,
+    signOut,
+    refreshSession,
+  }
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
 export function useAuth() {
