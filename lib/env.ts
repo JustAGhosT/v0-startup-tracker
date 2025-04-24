@@ -13,3 +13,13 @@ export const getDeepInfraConfig = () => {
     apiKey: process.env.DEEPINFRA_API_KEY,
   }
 }
+
+// Add this function to get Google OAuth config
+export const getGoogleOAuthConfig = () => {
+  return {
+    clientId:
+      process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
+      "366475343949-vovpt7nibsmrkr3m9un4dudse6mu0ktt.apps.googleusercontent.com",
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+  }
+}

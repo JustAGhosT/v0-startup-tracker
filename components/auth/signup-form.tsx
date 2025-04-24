@@ -26,6 +26,7 @@ const formSchema = z.object({
 
 export function SignupForm() {
   const [isLoading, setIsLoading] = useState(false)
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false)
   const router = useRouter()
   const { toast } = useToast()
   const supabase = createClient()
@@ -43,7 +44,7 @@ export function SignupForm() {
     setIsLoading(true)
 
     try {
-      const { data, error } = await supabase.auth.signUp({
+      const { error } = await supabase.auth.signUp({
         email: values.email,
         password: values.password,
         options: {
@@ -63,31 +64,12 @@ export function SignupForm() {
         return
       }
 
-      // Create profile record
-      if (data.user) {
-        await supabase.from("profiles").upsert({
-          id: data.user.id,
-          email: data.user.email || values.email,
-          full_name: values.fullName,
-          updated_at: new Date().toISOString(),
-        })
-      }
-
       toast({
         title: "Success",
-        description: data.session
-          ? "Account created successfully. You are now signed in."
-          : "Account created successfully. Please check your email to verify your account.",
+        description: "Account created successfully. Please check your email to verify your account.",
       })
 
-      // If we have a session, the user is signed in automatically
-      if (data.session) {
-        // Use window.location for a full page reload to ensure auth state is recognized
-        window.location.href = "/dashboard"
-      } else {
-        // Otherwise, redirect to login
-        router.push("/login")
-      }
+      router.push("/login")
     } catch (error: any) {
       toast({
         title: "Error",
@@ -98,8 +80,80 @@ export function SignupForm() {
     }
   }
 
+  async function handleGoogleSignup() {
+    setIsGoogleLoading(true)
+
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback?redirect_to=/dashboard`,
+        },
+      })
+
+      if (error) {
+        toast({
+          title: "Error",
+          description: error.message || "Failed to sign up with Google",
+          variant: "destructive",
+        })
+      }
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Something went wrong. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsGoogleLoading(false)
+    }
+  }
+
   return (
     <div className="grid gap-6">
+      <Button
+        variant="outline"
+        type="button"
+        disabled={isGoogleLoading}
+        onClick={handleGoogleSignup}
+        className="flex items-center justify-center gap-2"
+      >
+        {isGoogleLoading ? (
+          "Signing up..."
+        ) : (
+          <>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="lucide lucide-chrome"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <circle cx="12" cy="12" r="4" />
+              <line x1="21.17" x2="12" y1="8" y2="8" />
+              <line x1="3.95" x2="8.54" y1="6.06" y2="14" />
+              <line x1="10.88" x2="15.46" y1="21.94" y2="14" />
+            </svg>
+            Sign up with Google
+          </>
+        )}
+      </Button>
+
+      <div className="relative">
+        <div className="absolute inset-0 flex items-center">
+          <span className="w-full border-t" />
+        </div>
+        <div className="relative flex justify-center text-xs uppercase">
+          <span className="bg-background px-2 text-muted-foreground">Or continue with</span>
+        </div>
+      </div>
+
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
           <FormField

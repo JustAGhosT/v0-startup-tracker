@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
+import { createOrUpdateUserProfile } from "@/lib/auth-helpers"
 import type { User, Session } from "@supabase/supabase-js"
 
 interface AuthContextType {
@@ -11,6 +12,7 @@ interface AuthContextType {
   isLoading: boolean
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>
   signUp: (email: string, password: string, fullName: string) => Promise<{ error: Error | null }>
+  signInWithGoogle: () => Promise<{ error: Error | null }>
   signOut: () => Promise<void>
   refreshSession: () => Promise<void>
 }
@@ -58,7 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Set up auth state change listener
         const {
           data: { subscription },
-        } = supabase.auth.onAuthStateChange((event, newSession) => {
+        } = supabase.auth.onAuthStateChange(async (event, newSession) => {
           console.log("Auth state changed:", event)
 
           // Update auth state when it changes
@@ -75,7 +77,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               const redirectTo = urlParams.get("redirect") || "/dashboard"
               router.push(redirectTo)
             }
-          } else if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
+          } else if (event === "SIGNED_IN") {
+            // For OAuth logins, ensure profile is created
+            if (newSession?.user) {
+              await createOrUpdateUserProfile(newSession.user)
+            }
+
+            // Force a router refresh to update server components
+            router.refresh()
+          } else if (event === "TOKEN_REFRESHED") {
             // Force a router refresh to update server components
             router.refresh()
           } else if (event === "SIGNED_OUT") {
@@ -117,6 +127,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return { error }
     } catch (error) {
       console.error("Error signing in:", error)
+      return { error: error as Error }
+    }
+  }
+
+  // Sign in with Google
+  const signInWithGoogle = async () => {
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback`,
+        },
+      })
+
+      return { error }
+    } catch (error) {
+      console.error("Error signing in with Google:", error)
       return { error: error as Error }
     }
   }
@@ -196,6 +223,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isLoading,
     signIn,
     signUp,
+    signInWithGoogle,
     signOut,
     refreshSession,
   }
