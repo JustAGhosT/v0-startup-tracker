@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
@@ -11,6 +11,8 @@ import { useToast } from "@/components/ui/use-toast"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import * as z from "zod"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { AlertCircle } from "lucide-react"
 
 const formSchema = z.object({
   fullName: z.string().min(2, {
@@ -27,9 +29,19 @@ const formSchema = z.object({
 export function SignupForm() {
   const [isLoading, setIsLoading] = useState(false)
   const [isGoogleLoading, setIsGoogleLoading] = useState(false)
+  const [isPreviewEnvironment, setIsPreviewEnvironment] = useState(false)
   const router = useRouter()
   const { toast } = useToast()
   const supabase = createClient()
+
+  // Check if we're in a preview environment
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const isPreview =
+        window.location.hostname.includes(".lite.vusercontent.net") || window.location.hostname.includes(".vercel.app")
+      setIsPreviewEnvironment(isPreview)
+    }
+  }, [])
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -84,13 +96,26 @@ export function SignupForm() {
     setIsGoogleLoading(true)
 
     try {
-      // Log the origin for debugging
-      console.log("Origin:", window.location.origin)
+      // Get the current origin
+      const origin = window.location.origin
+      console.log("Origin:", origin)
+
+      // For preview environments, we'll show a message instead of attempting OAuth
+      if (isPreviewEnvironment) {
+        toast({
+          title: "Preview Environment Detected",
+          description:
+            "Google OAuth is not available in preview environments. Please use email/password signup or deploy to a production environment.",
+          variant: "destructive",
+        })
+        setIsGoogleLoading(false)
+        return
+      }
 
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/auth/callback?redirect_to=/dashboard`,
+          redirectTo: `${origin}/auth/callback?redirect_to=/dashboard`,
           queryParams: {
             access_type: "offline",
             prompt: "consent",
@@ -120,10 +145,21 @@ export function SignupForm() {
 
   return (
     <div className="grid gap-6">
+      {isPreviewEnvironment && (
+        <Alert variant="warning" className="mb-4">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>Preview Environment</AlertTitle>
+          <AlertDescription>
+            Google OAuth is not available in preview environments. Please use email/password signup or deploy to a
+            production environment.
+          </AlertDescription>
+        </Alert>
+      )}
+
       <Button
         variant="outline"
         type="button"
-        disabled={isGoogleLoading}
+        disabled={isGoogleLoading || isPreviewEnvironment}
         onClick={handleGoogleSignup}
         className="flex items-center justify-center gap-2"
       >

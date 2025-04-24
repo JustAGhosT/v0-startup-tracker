@@ -45,5 +45,6 @@ export async function GET(request: Request) {
   }
 
   // URL to redirect to after sign in process completes
+  console.log("Auth callback redirecting to:", redirectTo)
   return NextResponse.redirect(new URL(redirectTo, requestUrl.origin))
 }

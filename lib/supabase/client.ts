@@ -17,3 +17,15 @@ export const getSupabaseClient = () => {
 export const createClient = () => {
   return getSupabaseClient()
 }
+
+// Add a helper function to check if we're being rate limited
+export const checkRateLimiting = async () => {
+  try {
+    const client = getSupabaseClient()
+    const { error } = await client.from("profiles").select("id").limit(1)
+    return !error || !error.message.includes("Too many requests")
+  } catch (error) {
+    console.error("Error checking rate limiting:", error)
+    return false
+  }
+}

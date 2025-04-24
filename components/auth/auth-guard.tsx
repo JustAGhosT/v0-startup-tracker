@@ -11,25 +11,30 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth()
   const router = useRouter()
   const [isClient, setIsClient] = useState(false)
+  const [isMockMode, setIsMockMode] = useState(false)
 
   useEffect(() => {
     setIsClient(true)
+    // Check if we're using mock data in development
+    setIsMockMode(process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_USE_MOCK_DATA === "true")
   }, [])
 
+  // Only redirect if we're on the client, not loading, not in mock mode, and the user is not authenticated
   useEffect(() => {
-    if (isClient && !isLoading) {
-      if (!user) {
-        // Save the current path for redirection after login
-        const currentPath = window.location.pathname
+    if (isClient && !isLoading && !user && !isMockMode) {
+      // Get the current path for redirect after login
+      const currentPath = window.location.pathname
+
+      // Only redirect if not already on auth pages
+      if (!currentPath.startsWith("/login") && !currentPath.startsWith("/signup")) {
+        console.log("AuthGuard: Redirecting to login from", currentPath)
         router.push(`/login?redirect=${encodeURIComponent(currentPath)}`)
-      } else if (window.location.pathname === "/login" || window.location.pathname === "/signup") {
-        // If user is authenticated but on login/signup page, redirect to dashboard
-        router.push("/dashboard")
       }
     }
-  }, [user, isLoading, router, isClient])
+  }, [user, isLoading, router, isClient, isMockMode])
 
-  if (isLoading || !isClient) {
+  // Show loading state
+  if (isLoading && !isMockMode) {
     return (
       <div className="flex h-screen w-full items-center justify-center">
         <div className="flex flex-col items-center gap-2">
@@ -40,9 +45,12 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     )
   }
 
-  if (!user) {
+  // If not authenticated and on a protected route, don't render children
+  // But allow in mock mode
+  if (!user && isClient && !isMockMode) {
     return null
   }
 
+  // User is authenticated or we're in mock mode, render children
   return <>{children}</>
 }

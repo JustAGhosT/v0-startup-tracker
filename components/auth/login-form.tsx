@@ -1,6 +1,8 @@
 "use client"
 
-import { useState } from "react"
+import type React from "react"
+
+import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -11,6 +13,9 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import * as z from "zod"
 import { createClient } from "@/lib/supabase/client"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { AlertCircle, Loader2 } from "lucide-react"
+import { useAuth } from "@/contexts/auth-context"
 
 const formSchema = z.object({
   email: z.string().email({
@@ -28,9 +33,31 @@ interface LoginFormProps {
 export function LoginForm({ redirectPath = "/dashboard" }: LoginFormProps) {
   const [isLoading, setIsLoading] = useState(false)
   const [isGoogleLoading, setIsGoogleLoading] = useState(false)
+  const [isPreviewEnvironment, setIsPreviewEnvironment] = useState(false)
+  const [isForgotPasswordLoading, setIsForgotPasswordLoading] = useState(false)
+  const [forgotPasswordEmail, setForgotPasswordEmail] = useState("")
+  const [showForgotPassword, setShowForgotPassword] = useState(false)
   const router = useRouter()
   const { toast } = useToast()
   const supabase = createClient()
+  const { user } = useAuth()
+
+  // Check if we're in a preview environment
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const isPreview =
+        window.location.hostname.includes(".lite.vusercontent.net") || window.location.hostname.includes(".vercel.app")
+      setIsPreviewEnvironment(isPreview)
+    }
+  }, [])
+
+  // Redirect if already logged in
+  useEffect(() => {
+    if (user) {
+      console.log("User already logged in, redirecting to", redirectPath)
+      router.push(redirectPath)
+    }
+  }, [user, redirectPath, router])
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -66,7 +93,8 @@ export function LoginForm({ redirectPath = "/dashboard" }: LoginFormProps) {
         description: "You have been signed in successfully.",
       })
 
-      // Explicitly redirect to the dashboard or specified path
+      // Force navigation to dashboard
+      console.log("Login successful, redirecting to", redirectPath)
       window.location.href = redirectPath
     } catch (error: any) {
       console.error("Unexpected login error:", error)
@@ -83,13 +111,26 @@ export function LoginForm({ redirectPath = "/dashboard" }: LoginFormProps) {
     setIsGoogleLoading(true)
 
     try {
-      // Log the origin for debugging
-      console.log("Origin:", window.location.origin)
+      // Get the current origin
+      const origin = window.location.origin
+      console.log("Origin:", origin)
+
+      // For preview environments, we'll show a message instead of attempting OAuth
+      if (isPreviewEnvironment) {
+        toast({
+          title: "Preview Environment Detected",
+          description:
+            "Google OAuth is not available in preview environments. Please use email/password login or deploy to a production environment.",
+          variant: "destructive",
+        })
+        setIsGoogleLoading(false)
+        return
+      }
 
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/auth/callback?redirect_to=${encodeURIComponent(redirectPath)}`,
+          redirectTo: `${origin}/auth/callback?redirect_to=${encodeURIComponent(redirectPath)}`,
           queryParams: {
             access_type: "offline",
             prompt: "consent",
@@ -117,12 +158,65 @@ export function LoginForm({ redirectPath = "/dashboard" }: LoginFormProps) {
     }
   }
 
+  async function handleForgotPassword(e: React.FormEvent) {
+    e.preventDefault()
+    setIsForgotPasswordLoading(true)
+
+    try {
+      const email = forgotPasswordEmail || form.getValues("email")
+
+      if (!email) {
+        toast({
+          title: "Error",
+          description: "Please enter your email address",
+          variant: "destructive",
+        })
+        setIsForgotPasswordLoading(false)
+        return
+      }
+
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${window.location.origin}/reset-password`,
+      })
+
+      if (error) {
+        throw error
+      }
+
+      toast({
+        title: "Password reset email sent",
+        description: "Check your email for a link to reset your password",
+      })
+
+      setShowForgotPassword(false)
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to send password reset email",
+        variant: "destructive",
+      })
+    } finally {
+      setIsForgotPasswordLoading(false)
+    }
+  }
+
   return (
     <div className="grid gap-6">
+      {isPreviewEnvironment && (
+        <Alert variant="warning" className="mb-4">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>Preview Environment</AlertTitle>
+          <AlertDescription>
+            Google OAuth is not available in preview environments. Please use email/password login or deploy to a
+            production environment.
+          </AlertDescription>
+        </Alert>
+      )}
+
       <Button
         variant="outline"
         type="button"
-        disabled={isGoogleLoading}
+        disabled={isGoogleLoading || isPreviewEnvironment}
         onClick={handleGoogleLogin}
         className="flex items-center justify-center gap-2"
       >
@@ -163,45 +257,85 @@ export function LoginForm({ redirectPath = "/dashboard" }: LoginFormProps) {
         </div>
       </div>
 
-      <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-          <FormField
-            control={form.control}
-            name="email"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Email</FormLabel>
-                <FormControl>
-                  <Input placeholder="name@example.com" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="password"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Password</FormLabel>
-                <FormControl>
-                  <Input type="password" placeholder="••••••••" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <Button type="submit" className="w-full" disabled={isLoading}>
-            {isLoading ? "Signing in..." : "Sign In"}
+      {showForgotPassword ? (
+        <form onSubmit={handleForgotPassword} className="space-y-4">
+          <div className="space-y-2">
+            <FormLabel>Email</FormLabel>
+            <Input
+              type="email"
+              placeholder="name@example.com"
+              value={forgotPasswordEmail}
+              onChange={(e) => setForgotPasswordEmail(e.target.value)}
+              required
+            />
+          </div>
+          <Button type="submit" className="w-full" disabled={isForgotPasswordLoading}>
+            {isForgotPasswordLoading ? "Sending..." : "Send Reset Link"}
+          </Button>
+          <Button type="button" variant="ghost" className="w-full" onClick={() => setShowForgotPassword(false)}>
+            Back to Login
           </Button>
         </form>
-      </Form>
-      <div className="text-center text-sm">
-        Don&apos;t have an account?{" "}
-        <Link href="/signup" className="underline">
-          Sign up
-        </Link>
-      </div>
+      ) : (
+        <>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Email</FormLabel>
+                    <FormControl>
+                      <Input placeholder="name@example.com" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="password"
+                render={({ field }) => (
+                  <FormItem>
+                    <div className="flex items-center justify-between">
+                      <FormLabel>Password</FormLabel>
+                      <Button
+                        type="button"
+                        variant="link"
+                        className="p-0 h-auto text-xs"
+                        onClick={() => setShowForgotPassword(true)}
+                      >
+                        Forgot password?
+                      </Button>
+                    </div>
+                    <FormControl>
+                      <Input type="password" placeholder="••••••••" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <Button type="submit" className="w-full" disabled={isLoading}>
+                {isLoading ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Signing in...
+                  </>
+                ) : (
+                  "Sign In"
+                )}
+              </Button>
+            </form>
+          </Form>
+          <div className="text-center text-sm">
+            Don&apos;t have an account?{" "}
+            <Link href="/signup" className="underline">
+              Sign up
+            </Link>
+          </div>
+        </>
+      )}
     </div>
   )
 }

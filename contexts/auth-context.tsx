@@ -43,57 +43,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
 
         if (currentSession) {
+          console.log("Initial session found:", currentSession.user.email)
           setSession(currentSession)
           setUser(currentSession.user)
-
-          // If session is expired but refresh token is valid, this will refresh it
-          const { data: refreshedSession, error: refreshError } = await supabase.auth.refreshSession()
-
-          if (refreshError) {
-            console.error("Error refreshing session:", refreshError)
-          } else if (refreshedSession && refreshedSession.session) {
-            setSession(refreshedSession.session)
-            setUser(refreshedSession.session.user)
-          }
+        } else {
+          console.log("No initial session found")
         }
 
         // Set up auth state change listener
         const {
           data: { subscription },
         } = supabase.auth.onAuthStateChange(async (event, newSession) => {
-          console.log("Auth state changed:", event)
+          console.log("Auth state changed:", event, newSession?.user?.email)
 
           // Update auth state when it changes
           setSession(newSession)
           setUser(newSession?.user || null)
 
           // Handle different auth events
-          if (event === "INITIAL_SESSION" && newSession) {
-            // If we have an initial session and we're on a login page, redirect to dashboard
-            const currentPath = window.location.pathname
-            if (currentPath === "/login" || currentPath === "/signup") {
-              // Get the redirect path from URL or default to dashboard
-              const urlParams = new URLSearchParams(window.location.search)
-              const redirectTo = urlParams.get("redirect") || "/dashboard"
-              router.push(redirectTo)
-            }
-          } else if (event === "SIGNED_IN") {
+          if (event === "SIGNED_IN") {
+            console.log("User signed in:", newSession?.user?.email)
             // For OAuth logins, ensure profile is created
             if (newSession?.user) {
               await createOrUpdateUserProfile(newSession.user)
             }
-
-            // Force a router refresh to update server components
-            router.refresh()
-          } else if (event === "TOKEN_REFRESHED") {
-            // Force a router refresh to update server components
-            router.refresh()
           } else if (event === "SIGNED_OUT") {
-            // Clear session and redirect to login
+            console.log("User signed out")
+            // Clear session
             setSession(null)
             setUser(null)
-            router.push("/login")
-            router.refresh()
           }
         })
 
@@ -108,20 +86,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     initializeAuth()
-  }, [supabase, router])
+  }, [supabase])
 
   // Sign in function with session persistence
   const signIn = async (email: string, password: string) => {
     try {
+      console.log("Attempting to sign in:", email)
       const { data, error } = await supabase.auth.signInWithPassword({
         email,
         password,
       })
 
       if (!error && data.session) {
+        console.log("Sign in successful:", email)
         setSession(data.session)
         setUser(data.user)
-        router.refresh()
+      } else if (error) {
+        console.error("Sign in error:", error)
       }
 
       return { error }
@@ -192,7 +173,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(null)
       setUser(null)
       router.push("/login")
-      router.refresh()
     } catch (error) {
       console.error("Error signing out:", error)
     }

@@ -1,10 +1,31 @@
-import { Suspense } from "react"
+"use client"
+
+import { useEffect } from "react"
+import { useRouter, useSearchParams } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { LoginRedirectHandler } from "@/components/auth/login-redirect-handler"
-import { Skeleton } from "@/components/ui/skeleton"
+import { LoginForm } from "@/components/auth/login-form"
 import Link from "next/link"
+import { createClient } from "@/lib/supabase/client"
 
 export default function LoginPage() {
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const redirectPath = searchParams.get("redirect") || "/dashboard"
+  const supabase = createClient()
+
+  // Check if user is already logged in
+  useEffect(() => {
+    const checkSession = async () => {
+      const { data } = await supabase.auth.getSession()
+      if (data.session) {
+        console.log("Session found, redirecting to", redirectPath)
+        router.push(redirectPath)
+      }
+    }
+
+    checkSession()
+  }, [redirectPath, router, supabase.auth])
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-muted/30 p-4">
       <Card className="mx-auto w-full max-w-md">
@@ -13,9 +34,7 @@ export default function LoginPage() {
           <CardDescription>Enter your credentials to sign in to your account</CardDescription>
         </CardHeader>
         <CardContent>
-          <Suspense fallback={<LoginFormSkeleton />}>
-            <LoginRedirectHandler />
-          </Suspense>
+          <LoginForm redirectPath={redirectPath} />
           <div className="mt-4 text-center text-sm">
             <Link href="/" className="text-muted-foreground hover:underline">
               Back to home
@@ -23,25 +42,6 @@ export default function LoginPage() {
           </div>
         </CardContent>
       </Card>
-    </div>
-  )
-}
-
-function LoginFormSkeleton() {
-  return (
-    <div className="space-y-4">
-      <div className="space-y-2">
-        <Skeleton className="h-4 w-12" />
-        <Skeleton className="h-10 w-full" />
-      </div>
-      <div className="space-y-2">
-        <Skeleton className="h-4 w-16" />
-        <Skeleton className="h-10 w-full" />
-      </div>
-      <Skeleton className="h-10 w-full" />
-      <div className="text-center">
-        <Skeleton className="mx-auto h-4 w-40" />
-      </div>
     </div>
   )
 }

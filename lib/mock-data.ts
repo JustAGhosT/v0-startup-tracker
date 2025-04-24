@@ -1,7 +1,7 @@
 import { v4 as uuidv4 } from "uuid"
 import { addDays, subDays } from "date-fns"
 import type { Tables } from "./database.types"
-import { isMockModeEnabled, retrieveMockData, storeMockData, simulateNetworkDelay } from "./mock-config"
+import { retrieveMockData, storeMockData, simulateNetworkDelay } from "./mock-config"
 
 // Constants for mock mode
 export const MOCK_USER_ID = "test-user-id"
@@ -10,12 +10,10 @@ export const MOCK_TEAM_IDS = {
   TEAM_2: "team-2",
 }
 
-/**
- * Check if we're using mock data based on user ID or configuration
- */
+// Helper to check if we're using mock data
 export function isMockMode(userId?: string): boolean {
-  // If mock mode is explicitly enabled via configuration, use that
-  if (isMockModeEnabled()) {
+  // If mock mode is explicitly enabled via environment variable, use that
+  if (process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_USE_MOCK_DATA === "true") {
     return true
   }
 
