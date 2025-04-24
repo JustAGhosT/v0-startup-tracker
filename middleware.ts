@@ -7,20 +7,18 @@ export async function middleware(request: NextRequest) {
   const supabase = createMiddlewareClient({ req: request, res: NextResponse.next() })
 
   // Refresh session if expired - required for Server Components
-  // https://supabase.com/docs/guides/auth/auth-helpers/nextjs#managing-session-with-middleware
-  await supabase.auth.getSession()
+  const {
+    data: { session },
+  } = await supabase.auth.getSession()
 
   // Get the pathname from the URL
   const { pathname } = request.nextUrl
 
   // Public routes that don't require authentication
   const publicRoutes = ["/", "/login", "/signup"]
-  const isPublicRoute = publicRoutes.some((route) => pathname === route)
 
-  // Check if the user is authenticated
-  const {
-    data: { session },
-  } = await supabase.auth.getSession()
+  // Check if the current path is a public route
+  const isPublicRoute = publicRoutes.some((route) => pathname === route)
 
   // If the user is on a public route, let them proceed
   if (isPublicRoute) {
@@ -28,13 +26,12 @@ export async function middleware(request: NextRequest) {
   }
 
   // If the user is on a protected route and is not authenticated, redirect to login
-  if (!session && pathname.startsWith("/dashboard")) {
-    const redirectUrl = new URL("/login", request.url)
-    redirectUrl.searchParams.set("redirect", pathname)
-    return NextResponse.redirect(redirectUrl)
+  if (!session && !pathname.startsWith("/api") && !pathname.includes("/_next/")) {
+    const loginUrl = new URL("/login", request.url)
+    loginUrl.searchParams.set("redirect", pathname)
+    return NextResponse.redirect(loginUrl)
   }
 
-  // For all other cases, proceed
   return NextResponse.next()
 }
 

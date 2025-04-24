@@ -1,6 +1,10 @@
-import { LoginForm } from "@/components/auth/login-form"
+import { Suspense } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import Link from "next/link"
+import { Skeleton } from "@/components/ui/skeleton"
+
+// Client component to handle search params
+import { LoginRedirectHandler } from "@/components/auth/login-redirect-handler"
 
 export default function LoginPage() {
   return (
@@ -11,7 +15,9 @@ export default function LoginPage() {
           <CardDescription>Enter your credentials to sign in to your account</CardDescription>
         </CardHeader>
         <CardContent>
-          <LoginForm />
+          <Suspense fallback={<LoginFormSkeleton />}>
+            <LoginRedirectHandler />
+          </Suspense>
           <div className="mt-4 text-center text-sm">
             <Link href="/" className="text-muted-foreground hover:underline">
               Back to home
@@ -19,6 +25,25 @@ export default function LoginPage() {
           </div>
         </CardContent>
       </Card>
+    </div>
+  )
+}
+
+function LoginFormSkeleton() {
+  return (
+    <div className="space-y-4">
+      <div className="space-y-2">
+        <Skeleton className="h-4 w-12" />
+        <Skeleton className="h-10 w-full" />
+      </div>
+      <div className="space-y-2">
+        <Skeleton className="h-4 w-16" />
+        <Skeleton className="h-10 w-full" />
+      </div>
+      <Skeleton className="h-10 w-full" />
+      <div className="pt-2">
+        <Skeleton className="mx-auto h-4 w-48" />
+      </div>
     </div>
   )
 }

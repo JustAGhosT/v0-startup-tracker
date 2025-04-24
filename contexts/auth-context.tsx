@@ -2,15 +2,15 @@
 
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
-import { getSupabaseClient } from "@/lib/supabase/client"
+import { createClient } from "@/lib/supabase/client"
 import type { User, Session } from "@supabase/supabase-js"
 
-type AuthContextType = {
+interface AuthContextType {
   user: User | null
   session: Session | null
   isLoading: boolean
-  signIn: (email: string, password: string) => Promise<{ error: any }>
-  signUp: (email: string, password: string, metadata?: any) => Promise<{ error: any }>
+  signIn: (email: string, password: string) => Promise<{ error: Error | null }>
+  signUp: (email: string, password: string, fullName: string) => Promise<{ error: Error | null }>
   signOut: () => Promise<void>
   refreshSession: () => Promise<void>
 }
@@ -22,124 +22,116 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const router = useRouter()
-  const supabase = getSupabaseClient()
+  const supabase = createClient()
 
-  // Initialize auth state
+  // Initial session check
   useEffect(() => {
-    const initializeAuth = async () => {
-      setIsLoading(true)
-
+    const checkSession = async () => {
       try {
-        // Get current session
         const {
-          data: { session: currentSession },
+          data: { session },
+          error,
         } = await supabase.auth.getSession()
-        setSession(currentSession)
-        setUser(currentSession?.user || null)
 
-        // Set up auth state change listener
-        const {
-          data: { subscription },
-        } = await supabase.auth.onAuthStateChange((_event, newSession) => {
-          setSession(newSession)
-          setUser(newSession?.user || null)
-
-          // Update any server-side auth state
-          if (newSession) {
-            // This helps with server components that need to know about auth state
-            router.refresh()
-          }
-        })
-
-        return () => {
-          subscription.unsubscribe()
+        if (error) {
+          console.error("Error checking session:", error)
         }
+
+        setSession(session)
+        setUser(session?.user || null)
       } catch (error) {
-        console.error("Error initializing auth:", error)
+        console.error("Unexpected error checking session:", error)
       } finally {
         setIsLoading(false)
       }
     }
 
-    initializeAuth()
-  }, [supabase, router])
+    checkSession()
 
-  // Sign in function
+    // Set up auth state change listener
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session)
+      setUser(session?.user || null)
+      router.refresh()
+    })
+
+    return () => {
+      subscription.unsubscribe()
+    }
+  }, [router, supabase])
+
   const signIn = async (email: string, password: string) => {
     try {
       const { error } = await supabase.auth.signInWithPassword({
         email,
         password,
       })
-
-      if (!error) {
-        router.push("/dashboard")
-        router.refresh()
-      }
-
       return { error }
     } catch (error) {
       console.error("Error signing in:", error)
-      return { error }
+      return { error: error as Error }
     }
   }
 
-  // Sign up function
-  const signUp = async (email: string, password: string, metadata?: any) => {
+  const signUp = async (email: string, password: string, fullName: string) => {
     try {
       const { error } = await supabase.auth.signUp({
         email,
         password,
         options: {
-          data: metadata,
+          data: {
+            full_name: fullName,
+          },
         },
       })
-
       return { error }
     } catch (error) {
       console.error("Error signing up:", error)
-      return { error }
+      return { error: error as Error }
     }
   }
 
-  // Sign out function
   const signOut = async () => {
     try {
       await supabase.auth.signOut()
-      router.push("/")
-      router.refresh()
+      router.push("/login")
     } catch (error) {
       console.error("Error signing out:", error)
     }
   }
 
-  // Refresh session function
   const refreshSession = async () => {
     try {
       const {
-        data: { session: refreshedSession },
+        data: { session },
       } = await supabase.auth.getSession()
-      setSession(refreshedSession)
-      setUser(refreshedSession?.user || null)
+      setSession(session)
+      setUser(session?.user || null)
     } catch (error) {
       console.error("Error refreshing session:", error)
     }
   }
 
-  const value = {
-    user,
-    session,
-    isLoading,
-    signIn,
-    signUp,
-    signOut,
-    refreshSession,
-  }
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        session,
+        isLoading,
+        signIn,
+        signUp,
+        signOut,
+        refreshSession,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  )
 }
 
-export const useAuth = () => {
+export function useAuth() {
   const context = useContext(AuthContext)
   if (context === undefined) {
     throw new Error("useAuth must be used within an AuthProvider")

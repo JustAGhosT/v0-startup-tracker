@@ -13,9 +13,9 @@ export function useRequireAuth(redirectTo = "/login") {
     if (!isLoading && !user) {
       // Store the current path to redirect back after login
       if (typeof window !== "undefined") {
-        sessionStorage.setItem("redirectAfterLogin", pathname || "/dashboard")
+        sessionStorage.setItem("redirectAfterLogin", pathname)
       }
-      router.push(`${redirectTo}?redirect=${encodeURIComponent(pathname || "/dashboard")}`)
+      router.push(redirectTo)
     }
   }, [user, isLoading, router, redirectTo, pathname])
 
